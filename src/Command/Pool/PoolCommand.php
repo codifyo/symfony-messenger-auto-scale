@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale\Command\Pool;
 
 use Codifyo\SymfonyMessengerAutoScale\PoolControlFactory;
@@ -10,24 +12,30 @@ use Symfony\Component\Console\Input\InputInterface;
 
 abstract class PoolCommand extends Command
 {
-    protected $poolControlFactory;
-    protected $poolNames;
+    /** @var list<string> */
+    protected readonly array $poolNames;
 
-    public function __construct(PoolControlFactory $poolControlFactory, array $supervisorPoolConfigs) {
-        $this->poolControlFactory = $poolControlFactory;
-        $this->poolNames = array_map(function(SupervisorPoolConfig $config) {
-            return $config->name();
-        }, $supervisorPoolConfigs);
+    /** @param list<SupervisorPoolConfig> $supervisorPoolConfigs */
+    public function __construct(protected readonly PoolControlFactory $poolControlFactory, array $supervisorPoolConfigs)
+    {
+        $this->poolNames = array_map(static fn (SupervisorPoolConfig $config): string => $config->name(), $supervisorPoolConfigs);
 
         parent::__construct();
     }
 
-    protected function getPoolNames(InputInterface $input) {
-        return $input->getArgument('names') ?: $this->poolNames;
+    /** @return list<string> the pools given as argument, or all the pools */
+    protected function getPoolNames(InputInterface $input): array
+    {
+        $names = $input->getArgument('names');
+        if (!\is_array($names) || [] === $names) {
+            return $this->poolNames;
+        }
+
+        return array_values(array_map(static fn (mixed $name): string => \is_scalar($name) ? (string) $name : '', $names));
     }
 
-    /** @return $this */
-    protected function addPoolArgument(string $description) {
-        return $this->addArgument('names', InputArgument::OPTIONAL | InputArgument::IS_ARRAY, $description . ', available options: ' . implode(', ', $this->poolNames));
+    protected function addPoolArgument(string $description): static
+    {
+        return $this->addArgument('names', InputArgument::OPTIONAL | InputArgument::IS_ARRAY, $description.', available options: '.implode(', ', $this->poolNames));
     }
 }

@@ -1,8 +1,9 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale\ProcessManager;
 
-use Codifyo\SymfonyMessengerAutoScale\ProcessManager;
 use Codifyo\SymfonyMessengerAutoScale\ProcessManagerFactory;
 use Codifyo\SymfonyMessengerAutoScale\SupervisorPoolConfig;
 
@@ -11,19 +12,19 @@ use Codifyo\SymfonyMessengerAutoScale\SupervisorPoolConfig;
  */
 final class SymfonyMessengerProcessManagerFactory implements ProcessManagerFactory
 {
-    private $pathToConsole;
-    private $command;
-    private $defaultOpts;
-
-    public function __construct(string $pathToConsole, string $command = 'messenger:consume', array $defaultOpts = []) {
-        $this->pathToConsole = $pathToConsole;
-        $this->command = $command;
-        $this->defaultOpts = $defaultOpts;
+    /** @param list<string> $defaultOpts */
+    public function __construct(
+        private readonly string $pathToConsole,
+        private readonly string $command = 'messenger:consume',
+        private readonly array $defaultOpts = [],
+    ) {
     }
 
-    public function createFromSupervisorPoolConfig(SupervisorPoolConfig $config): ProcessManager {
-        $command = $config->poolConfig()->attributes()['worker_command'] ?? $this->command;
-        $options = $config->poolConfig()->attributes()['worker_command_options'] ?? $this->defaultOpts;
-        return new SymfonyProcessProcessManager(array_merge([$this->pathToConsole, $command], $options, $config->receiverIds()));
+    public function createFromSupervisorPoolConfig(SupervisorPoolConfig $config): SymfonyProcessProcessManager
+    {
+        $command = $config->poolConfig()->workerCommand() ?? $this->command;
+        $options = $config->poolConfig()->workerCommandOptions() ?? $this->defaultOpts;
+
+        return new SymfonyProcessProcessManager([$this->pathToConsole, $command, ...$options, ...$config->receiverIds()]);
     }
 }

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale\PoolControl;
 
 use Codifyo\SymfonyMessengerAutoScale\PoolControlFactory;
@@ -7,19 +9,17 @@ use Psr\Cache\CacheItemPoolInterface;
 
 final class CachePoolControlFactory implements PoolControlFactory
 {
-    private CacheItemPoolInterface $cache;
-    private string $additionalKeyPrefix;
-
-    public function __construct(CacheItemPoolInterface $cache, string $additionalKeyPrefix = '') {
-        $this->cache = $cache;
-        $this->additionalKeyPrefix = $additionalKeyPrefix;
+    public function __construct(private readonly CacheItemPoolInterface $cache, private readonly string $additionalKeyPrefix = '')
+    {
     }
 
-    public function createForWorker(string $poolName): WorkerPoolControl {
+    public function createForWorker(string $poolName): WorkerPoolControl
+    {
         return new CachePoolControl($this->cache, $this->additionalKeyPrefix.$poolName);
     }
 
-    public function createForActor(string $poolName): ActorPoolControl {
+    public function createForActor(string $poolName): ActorPoolControl
+    {
         return new CachePoolControl($this->cache, $this->additionalKeyPrefix.$poolName);
     }
 }

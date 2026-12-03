@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale\Internal;
 
 /**
@@ -9,28 +11,21 @@ namespace Codifyo\SymfonyMessengerAutoScale\Internal;
  */
 final class Glob
 {
-    private $glob;
-    private $strictLeadingDot;
-    private $strictWildcardSlash;
-    private $delimiter;
-    private $cachedRegex;
+    private ?string $cachedRegex = null;
 
-    public function __construct(string $glob, bool $strictLeadingDot = true, bool $strictWildcardSlash = true, string $delimiter = '#') {
-        $this->glob = $glob;
-        $this->strictLeadingDot = $strictLeadingDot;
-        $this->strictWildcardSlash = $strictWildcardSlash;
-        $this->delimiter = $delimiter;
+    public function __construct(private readonly string $glob, private readonly bool $strictLeadingDot = true, private readonly bool $strictWildcardSlash = true, private readonly string $delimiter = '#')
+    {
     }
 
-    public function matches(string $stringToMatch): bool {
-        $regex = $this->cachedRegex
-            ? $this->cachedRegex
-            : $this->cachedRegex = self::patternToRegex($this->glob, $this->strictLeadingDot, $this->strictWildcardSlash, $this->delimiter);
+    public function matches(string $stringToMatch): bool
+    {
+        $regex = $this->cachedRegex ?: $this->cachedRegex = self::patternToRegex($this->glob, $this->strictLeadingDot, $this->strictWildcardSlash, $this->delimiter);
 
-        return preg_match($regex, $stringToMatch) === 1;
+        return 1 === preg_match($regex, $stringToMatch);
     }
 
-    private static function patternToRegex(string $glob, bool $strictLeadingDot = true, bool $strictWildcardSlash = true, string $delimiter = '#'): string {
+    private static function patternToRegex(string $glob, bool $strictLeadingDot = true, bool $strictWildcardSlash = true, string $delimiter = '#'): string
+    {
         $firstByte = true;
         $escaping = false;
         $inCurlies = 0;

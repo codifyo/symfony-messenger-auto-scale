@@ -1,11 +1,13 @@
 #!/usr/bin/env php
 <?php
 
+declare(strict_types=1);
+
 use Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\TestKernel;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 
 // Console of the test application: runs the supervisor and the workers it spawns.
-require \dirname(__DIR__, 3).'/vendor/autoload.php';
+require dirname(__DIR__, 3).'/vendor/autoload.php';
 
 set_time_limit(0);
 

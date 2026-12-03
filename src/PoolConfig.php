@@ -1,89 +1,157 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale;
 
 final class PoolConfig implements \JsonSerializable
 {
-    private $minProcs;
-    private $maxProcs;
-    /** Max number of messages allowed for a single proc */
-    private $messageRate;
-    /** The time it takes in seconds before we start scaling up over provisioned procs */
-    private $scaleUpThresholdSeconds;
-    /** The time it takes in seconds before we start scaling down over provisioned procs */
-    private $scaleDownThresholdSeconds;
-    private $attributes;
-
-    public function __construct(?int $minProcs = null, ?int $maxProcs = null, int $messageRate = 100, int $scaleUpThresholdSeconds = 5, int $scaleDownThresholdSeconds = 60, array $attributes = []) {
-        $this->minProcs = $minProcs;
-        $this->maxProcs = $maxProcs;
-        $this->messageRate = $messageRate;
-        $this->scaleUpThresholdSeconds = $scaleUpThresholdSeconds;
-        $this->scaleDownThresholdSeconds = $scaleDownThresholdSeconds;
-        $this->attributes = $attributes;
+    /**
+     * @param array<string, mixed> $attributes all the options of the pool, including the unknown keys (e.g. heartbeat_interval)
+     */
+    public function __construct(
+        private ?int $minProcs = null,
+        private ?int $maxProcs = null,
+        /** Max number of messages allowed for a single proc */
+        private int $messageRate = 100,
+        /** The time it takes in seconds before we start scaling up over provisioned procs */
+        private int $scaleUpThresholdSeconds = 5,
+        /** The time it takes in seconds before we start scaling down over provisioned procs */
+        private int $scaleDownThresholdSeconds = 60,
+        private array $attributes = [],
+    ) {
     }
 
-    public static function createFromOptionsArray(array $poolConfig): self {
+    /** @param array<string, mixed> $poolConfig */
+    public static function createFromOptionsArray(array $poolConfig): self
+    {
         return new self(
-            $poolConfig['min_procs'] ?? null,
-            $poolConfig['max_procs'] ?? null,
-            $poolConfig['message_rate'] ?? 100,
-            $poolConfig['scale_up_threshold_seconds'] ?? 5,
-            $poolConfig['scale_down_threshold_seconds'] ?? 60,
+            self::intOption($poolConfig, 'min_procs'),
+            self::intOption($poolConfig, 'max_procs'),
+            self::intOption($poolConfig, 'message_rate') ?? 100,
+            self::intOption($poolConfig, 'scale_up_threshold_seconds') ?? 5,
+            self::intOption($poolConfig, 'scale_down_threshold_seconds') ?? 60,
             $poolConfig
         );
     }
 
-    public function minProcs(): ?int {
+    public function minProcs(): ?int
+    {
         return $this->minProcs;
     }
 
-    public function maxProcs(): ?int {
+    public function maxProcs(): ?int
+    {
         return $this->maxProcs;
     }
 
-    public function withMinMax(?int $minProcs, ?int $maxProcs): self {
+    public function withMinMax(?int $minProcs, ?int $maxProcs): self
+    {
         $self = clone $this;
         $self->minProcs = $minProcs;
         $self->maxProcs = $maxProcs;
+
         return $self;
     }
 
-    public function messageRate(): int {
+    public function messageRate(): int
+    {
         return $this->messageRate;
     }
-    
-    public function withMessageRate(int $messageRate): self {
+
+    public function withMessageRate(int $messageRate): self
+    {
         $self = clone $this;
         $self->messageRate = $messageRate;
+
         return $self;
     }
-    
-    public function scaleUpThresholdSeconds(): int {
+
+    public function scaleUpThresholdSeconds(): int
+    {
         return $this->scaleUpThresholdSeconds;
     }
-    
-    public function withScaleUpThresholdSeconds(int $scaleUpThresholdSeconds): self {
+
+    public function withScaleUpThresholdSeconds(int $scaleUpThresholdSeconds): self
+    {
         $self = clone $this;
         $self->scaleUpThresholdSeconds = $scaleUpThresholdSeconds;
+
         return $self;
     }
 
-    public function scaleDownThresholdSeconds(): int {
+    public function scaleDownThresholdSeconds(): int
+    {
         return $this->scaleDownThresholdSeconds;
     }
-    
-    public function withScaleDownThresholdSeconds( $scaleDownThresholdSeconds): self {
+
+    public function withScaleDownThresholdSeconds(int $scaleDownThresholdSeconds): self
+    {
         $self = clone $this;
         $self->scaleDownThresholdSeconds = $scaleDownThresholdSeconds;
+
         return $self;
     }
 
-    public function attributes(): array {
+    /** @return array<string, mixed> */
+    public function attributes(): array
+    {
         return $this->attributes;
     }
 
-    public function jsonSerialize(): array {
-        return get_object_vars($this);
+    /** Console command run by the workers ("worker_command" option), null for the default one. */
+    public function workerCommand(): ?string
+    {
+        $command = $this->attributes['worker_command'] ?? null;
+
+        return \is_string($command) ? $command : null;
+    }
+
+    /**
+     * Options of the worker command ("worker_command_options" option), null when not configured.
+     *
+     * @return list<string>|null
+     */
+    public function workerCommandOptions(): ?array
+    {
+        $options = $this->attributes['worker_command_options'] ?? null;
+        if (!\is_array($options)) {
+            return null;
+        }
+
+        return array_values(array_map(static fn (mixed $option): string => \is_scalar($option) ? (string) $option : '', $options));
+    }
+
+    /** Seconds between two heartbeats of the pool ("heartbeat_interval" option). */
+    public function heartbeatInterval(): ?int
+    {
+        return self::intOption($this->attributes, 'heartbeat_interval');
+    }
+
+    /** Number of pending messages above which an alert is raised ("backed_up_alert_threshold" option). */
+    public function backedUpAlertThreshold(): ?int
+    {
+        return self::intOption($this->attributes, 'backed_up_alert_threshold');
+    }
+
+    /** @return array<string, mixed> */
+    public function jsonSerialize(): array
+    {
+        return [
+            'minProcs' => $this->minProcs,
+            'maxProcs' => $this->maxProcs,
+            'messageRate' => $this->messageRate,
+            'scaleUpThresholdSeconds' => $this->scaleUpThresholdSeconds,
+            'scaleDownThresholdSeconds' => $this->scaleDownThresholdSeconds,
+            'attributes' => $this->attributes,
+        ];
+    }
+
+    /** @param array<string, mixed> $options */
+    private static function intOption(array $options, string $name): ?int
+    {
+        $value = $options[$name] ?? null;
+
+        return \is_int($value) || (\is_string($value) && is_numeric($value)) ? (int) $value : null;
     }
 }

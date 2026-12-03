@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale;
 
 use Psr\Log\LoggerInterface;
@@ -13,14 +15,13 @@ use Psr\Log\LogLevel;
  */
 final class EventLogger
 {
-    private LoggerInterface $logger;
-
-    public function __construct(LoggerInterface $logger) {
-        $this->logger = $logger;
+    public function __construct(private readonly LoggerInterface $logger)
+    {
     }
 
     /** @param array<string, mixed> $context */
-    public function logEvent(string $message, string $event, array $context = []): void {
+    public function logEvent(string $message, string $event, array $context = []): void
+    {
         $this->log(LogLevel::INFO, $message, [
             'messenger_auto_scale_event' => $event,
             'messenger_auto_scale_event_'.$event.'_context' => $context,
@@ -28,7 +29,8 @@ final class EventLogger
     }
 
     /** @param array<string, mixed> $context */
-    public function log(string $level, string $message, array $context = []): void {
+    public function log(string $level, string $message, array $context = []): void
+    {
         $this->logger->log($level, $message, $context);
     }
 }

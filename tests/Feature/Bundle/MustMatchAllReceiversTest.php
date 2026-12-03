@@ -1,46 +1,54 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Bundle;
 
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MustMatchAllReceiversTest extends TestCase
 {
     use InitsKernel;
 
-    /** @var \Throwable|null $e */
-    private $exception;
-    private $configs;
+    private ?\Throwable $exception = null;
+    /** @var list<string> */
+    private array $configs = [];
 
-    #[\PHPUnit\Framework\Attributes\Test]
-    public function throws_exception_if_not_all_receivers_are_matched() {
+    #[Test]
+    public function throws_exception_if_not_all_receivers_are_matched(): void
+    {
         $this->given_the_config_where_not_all_receivers_are_set_is_available();
         $this->when_the_kernel_is_booted();
         $this->then_the_not_matched_logic_exception_is_thrown();
     }
 
-    #[\PHPUnit\Framework\Attributes\Test]
-    public function can_disable_must_match_all_receivers_flag() {
+    #[Test]
+    public function can_disable_must_match_all_receivers_flag(): void
+    {
         $this->given_the_config_where_not_all_receivers_are_set_flag_is_disabled();
         $this->when_the_kernel_is_booted();
         $this->then_no_exception_is_thrown();
     }
 
-    private function given_the_config_where_not_all_receivers_are_set_is_available() {
+    private function given_the_config_where_not_all_receivers_are_set_is_available(): void
+    {
         $this->configs = [
-            __DIR__ . '/../Fixtures/messenger-config.yaml',
-            __DIR__ . '/../Fixtures/auto-scale-config-with-missing-receivers.yaml',
+            __DIR__.'/../Fixtures/messenger-config.yaml',
+            __DIR__.'/../Fixtures/auto-scale-config-with-missing-receivers.yaml',
         ];
     }
 
-    private function given_the_config_where_not_all_receivers_are_set_flag_is_disabled() {
+    private function given_the_config_where_not_all_receivers_are_set_flag_is_disabled(): void
+    {
         $this->configs = [
-            __DIR__ . '/../Fixtures/messenger-config.yaml',
-            __DIR__ . '/../Fixtures/auto-scale-config-with-missing-receivers-disabled.yaml'
+            __DIR__.'/../Fixtures/messenger-config.yaml',
+            __DIR__.'/../Fixtures/auto-scale-config-with-missing-receivers-disabled.yaml',
         ];
     }
 
-    private function when_the_kernel_is_booted() {
+    private function when_the_kernel_is_booted(): void
+    {
         try {
             $this->given_the_kernel_is_booted_with_config_resources($this->configs);
         } catch (\Throwable $e) {
@@ -48,12 +56,14 @@ final class MustMatchAllReceiversTest extends TestCase
         }
     }
 
-    private function then_the_not_matched_logic_exception_is_thrown() {
+    private function then_the_not_matched_logic_exception_is_thrown(): void
+    {
         $this->assertInstanceOf(\LogicException::class, $this->exception);
         $this->assertEquals('Some receivers were not matched by the pool config: catalog', $this->exception->getMessage());
     }
 
-    private function then_no_exception_is_thrown() {
+    private function then_no_exception_is_thrown(): void
+    {
         $this->assertNull($this->exception);
     }
 }

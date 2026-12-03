@@ -1,40 +1,42 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale\AutoScale;
 
 use Codifyo\SymfonyMessengerAutoScale\AutoScale;
 
 final class DebouncingAutoScale implements AutoScale
 {
-    const SCALE_UP = 'up';
-    const SCALE_DOWN = 'down';
+    public const SCALE_UP = 'up';
+    public const SCALE_DOWN = 'down';
 
-    private $autoScale;
-
-    public function __construct(AutoScale $autoScale) {
-        $this->autoScale = $autoScale;
+    public function __construct(private readonly AutoScale $autoScale)
+    {
     }
 
-    public function __invoke(AutoScaleRequest $req): AutoScaleResponse {
+    public function __invoke(AutoScaleRequest $req): AutoScaleResponse
+    {
         $resp = ($this->autoScale)($req);
-        if ($req->timeSinceLastCall() === null || $resp->expectedNumProcs() === $req->numProcs() || $req->numProcs() === 0) {
+        $timeSinceLastCall = $req->timeSinceLastCall();
+        if (null === $timeSinceLastCall || $resp->expectedNumProcs() === $req->numProcs() || 0 === $req->numProcs()) {
             return $this->respWithDebounceSinceNeededScale($resp, null, null);
         }
 
         $scaleDirection = $resp->expectedNumProcs() > $req->numProcs() ? self::SCALE_UP : self::SCALE_DOWN;
 
         // number of seconds for a scale event to be active before allowing scale event
-        $scaleThreshold = $scaleDirection === self::SCALE_UP
+        $scaleThreshold = self::SCALE_UP === $scaleDirection
             ? $req->poolConfig()->scaleUpThresholdSeconds()
             : $req->poolConfig()->scaleDownThresholdSeconds();
 
-        [$timeSinceNeededScale, $scaleDirectionSinceNeededScale] = $req->state()['debounce_since_needed_scale'] ?? [null, null];
+        [$timeSinceNeededScale, $scaleDirectionSinceNeededScale] = $this->debounceSinceNeededScale($req);
 
         $debouncedResp = $resp->withExpectedNumProcs($req->numProcs());
-        if ($timeSinceNeededScale === null || $scaleDirection !== $scaleDirectionSinceNeededScale) {
+        if (null === $timeSinceNeededScale || $scaleDirection !== $scaleDirectionSinceNeededScale) {
             return $this->respWithDebounceSinceNeededScale($debouncedResp, 0, $scaleDirection);
         }
-        $updatedTimeSinceNeededScale = $timeSinceNeededScale + $req->timeSinceLastCall();
+        $updatedTimeSinceNeededScale = $timeSinceNeededScale + $timeSinceLastCall;
         if ($updatedTimeSinceNeededScale < $scaleThreshold) {
             return $this->respWithDebounceSinceNeededScale($debouncedResp, $updatedTimeSinceNeededScale, $scaleDirection);
         }
@@ -42,7 +44,25 @@ final class DebouncingAutoScale implements AutoScale
         return $this->respWithDebounceSinceNeededScale($resp, null, null);
     }
 
-    private function respWithDebounceSinceNeededScale(AutoScaleResponse $resp, ?int $timeSinceNeededScale, ?string $scaleDirection): AutoScaleResponse {
+    /** @return array{?int, ?string} */
+    private function debounceSinceNeededScale(AutoScaleRequest $req): array
+    {
+        $state = $req->state()['debounce_since_needed_scale'] ?? null;
+        if (!\is_array($state)) {
+            return [null, null];
+        }
+
+        $timeSinceNeededScale = $state[0] ?? null;
+        $scaleDirection = $state[1] ?? null;
+
+        return [
+            \is_int($timeSinceNeededScale) ? $timeSinceNeededScale : null,
+            \is_string($scaleDirection) ? $scaleDirection : null,
+        ];
+    }
+
+    private function respWithDebounceSinceNeededScale(AutoScaleResponse $resp, ?int $timeSinceNeededScale, ?string $scaleDirection): AutoScaleResponse
+    {
         return $resp->withAddedState(['debounce_since_needed_scale' => [$timeSinceNeededScale, $scaleDirection]]);
     }
 }

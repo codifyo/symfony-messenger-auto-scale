@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale\Tests\Unit\DependencyInjection;
 
 use Codifyo\SymfonyMessengerAutoScale\MessengerAutoScaleBundle;
@@ -9,6 +11,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\ConfigurationInterface;
 use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Extension\ConfigurationExtensionInterface;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\Yaml\Yaml;
 
@@ -20,14 +23,20 @@ final class ConfigurationTest extends TestCase
 {
     private const FIXTURES = __DIR__.'/../../Feature/Fixtures';
 
-    /** @param array<string, mixed> $expected */
+    /**
+     * @param array<string, mixed> $input
+     * @param array<string, mixed> $expected
+     */
     #[Test]
     #[DataProvider('provideConfigs')]
-    public function processes_the_configuration_like_krak_schema(array $input, array $expected): void {
+    public function processes_the_configuration_like_krak_schema(array $input, array $expected): void
+    {
         self::assertEquals($expected, (new Processor())->processConfiguration($this->createConfiguration(), [$input]));
     }
 
-    public static function provideConfigs(): iterable {
+    /** @return iterable<string, array{array<string, mixed>, array<string, mixed>}> */
+    public static function provideConfigs(): iterable
+    {
         yield 'empty config' => [[], [
             'console_path' => '%kernel.project_dir%/bin/console',
             'must_match_all_receivers' => true,
@@ -91,13 +100,15 @@ final class ConfigurationTest extends TestCase
         ]];
     }
 
-    private function createConfiguration(): ConfigurationInterface {
+    private function createConfiguration(): ConfigurationInterface
+    {
         $container = new ContainerBuilder(new ParameterBag([
             'kernel.environment' => 'test',
             'kernel.build_dir' => sys_get_temp_dir(),
             'kernel.debug' => true,
         ]));
-        $configuration = (new MessengerAutoScaleBundle())->getContainerExtension()?->getConfiguration([], $container);
+        $extension = (new MessengerAutoScaleBundle())->getContainerExtension();
+        $configuration = $extension instanceof ConfigurationExtensionInterface ? $extension->getConfiguration([], $container) : null;
         if (!$configuration instanceof ConfigurationInterface) {
             throw new \LogicException('The bundle must expose its configuration.');
         }
@@ -106,7 +117,14 @@ final class ConfigurationTest extends TestCase
     }
 
     /** @return array<string, mixed> */
-    private static function loadFixture(string $file): array {
-        return Yaml::parseFile(self::FIXTURES.'/'.$file)['messenger_auto_scale'];
+    private static function loadFixture(string $file): array
+    {
+        $config = Yaml::parseFile(self::FIXTURES.'/'.$file);
+        if (!\is_array($config) || !\is_array($config['messenger_auto_scale'] ?? null)) {
+            throw new \LogicException(\sprintf('The fixture "%s" has no messenger_auto_scale configuration.', $file));
+        }
+
+        /** @var array<string, mixed> */
+        return $config['messenger_auto_scale'];
     }
 }

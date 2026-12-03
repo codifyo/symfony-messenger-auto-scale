@@ -13,6 +13,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  quality:
+    name: ${{ matrix.check.name }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        check:
+          - { name: 'PHPStan', run: 'vendor/bin/phpstan analyse --no-progress --memory-limit=1G' }
+          - { name: 'Coding standards', run: 'vendor/bin/php-cs-fixer fix --dry-run --diff --show-progress=none' }
+          - { name: 'Rector', run: 'vendor/bin/rector process --dry-run --no-progress-bar' }
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pcntl, posix, redis
+          coverage: none
+
+      - name: Install dependencies
+        uses: ramsey/composer-install@v3
+
+      - name: ${{ matrix.check.name }}
+        run: ${{ matrix.check.run }}
+
   tests:
     name: PHP ${{ matrix.php }} / Symfony ${{ matrix.symfony }}${{ matrix.dependencies == 'lowest' && ' (lowest)' || '' }}
     runs-on: ubuntu-latest

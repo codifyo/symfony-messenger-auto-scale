@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 
 use Symfony\Component\HttpKernel\Kernel;
@@ -19,7 +21,7 @@ return static function (ContainerConfigurator $container): void {
         ],
     ];
 
-    if (Kernel::VERSION_ID < 70000) {
+    if (Kernel::VERSION_ID < 70000) { // @phpstan-ignore smaller.alwaysFalse (depends on the installed Symfony version)
         // Opt in to the Symfony 7 defaults to avoid deprecations on Symfony 6.4.
         $framework += [
             'http_method_override' => false,

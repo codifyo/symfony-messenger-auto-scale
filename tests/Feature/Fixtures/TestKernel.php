@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures;
 
 use Codifyo\SymfonyMessengerAutoScale\MessengerAutoScaleBundle;
@@ -17,29 +19,29 @@ final class TestKernel extends Kernel
     /** Services made public so the tests can fetch them from the container. */
     private const PUBLIC_SERVICES_PATTERN = '/^(Codifyo\\\\.*|krak\..*|messenger\.receiver_locator|.*MessageBus.*)$/';
 
-    /** @var list<string> */
-    private array $configFiles;
-
     /** @param list<string> $configFiles */
-    public function __construct(array $configFiles) {
-        $this->configFiles = $configFiles;
+    public function __construct(private readonly array $configFiles)
+    {
         parent::__construct('test', true);
     }
 
     /** Config used by the fixture console (supervisor and workers spawned by the tests). */
-    public static function withDefaultConfig(): self {
+    public static function withDefaultConfig(): self
+    {
         return new self([
             __DIR__.'/messenger-config.yaml',
             __DIR__.'/auto-scale-config.yaml',
         ]);
     }
 
-    public function registerBundles(): iterable {
+    public function registerBundles(): iterable
+    {
         yield new FrameworkBundle();
         yield new MessengerAutoScaleBundle();
     }
 
-    public function registerContainerConfiguration(LoaderInterface $loader): void {
+    public function registerContainerConfiguration(LoaderInterface $loader): void
+    {
         $loader->load(__DIR__.'/framework-config.php');
         $loader->load(__DIR__.'/services.php');
         foreach ($this->configFiles as $configFile) {
@@ -47,19 +49,23 @@ final class TestKernel extends Kernel
         }
     }
 
-    protected function build(ContainerBuilder $container): void {
+    protected function build(ContainerBuilder $container): void
+    {
         $container->addCompilerPass(new MakeServicesPublicPass(self::PUBLIC_SERVICES_PATTERN));
     }
 
-    public function getProjectDir(): string {
+    public function getProjectDir(): string
+    {
         return \dirname(__DIR__, 3);
     }
 
-    public function getCacheDir(): string {
+    public function getCacheDir(): string
+    {
         return $this->getTestDir().'/cache';
     }
 
-    public function getLogDir(): string {
+    public function getLogDir(): string
+    {
         return $this->getTestDir().'/log';
     }
 
@@ -67,7 +73,10 @@ final class TestKernel extends Kernel
      * Since Symfony 7.4, debug kernels dump a config reference (reference.php, schema.json) into the config
      * directory of the project, i.e. the root of this repository: redirect it to the test directory.
      */
-    protected function getKernelParameters(): array {
+    /** @return array<string, mixed> */
+    protected function getKernelParameters(): array
+    {
+        /** @var array<string, mixed> $parameters */
         $parameters = parent::getKernelParameters();
         if (\array_key_exists('.kernel.config_dir', $parameters)) {
             $parameters['.kernel.config_dir'] = $this->getTestDir().'/config';
@@ -76,15 +85,18 @@ final class TestKernel extends Kernel
         return $parameters;
     }
 
-    protected function getContainerClass(): string {
+    protected function getContainerClass(): string
+    {
         return 'TestKernel'.$this->getConfigHash().'Container';
     }
 
-    private function getTestDir(): string {
+    private function getTestDir(): string
+    {
         return sys_get_temp_dir().'/codifyo-messenger-auto-scale-tests/'.Kernel::VERSION.'/'.$this->getConfigHash();
     }
 
-    private function getConfigHash(): string {
+    private function getConfigHash(): string
+    {
         return substr(md5(implode('|', $this->configFiles)), 0, 12);
     }
 }

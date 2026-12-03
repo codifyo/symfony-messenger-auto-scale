@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale\Tests;
 
 use Psr\Log\AbstractLogger;
@@ -11,11 +13,11 @@ final class TestLogger extends AbstractLogger
     public array $records = [];
 
     /**
-     * @param mixed $level
      * @param string|\Stringable $message
-     * @param array<mixed> $context
+     * @param array<mixed>       $context
      */
-    public function log($level, $message, array $context = []): void {
+    public function log($level, $message, array $context = []): void
+    {
         $this->records[] = ['level' => $level, 'message' => (string) $message, 'context' => $context];
     }
 }

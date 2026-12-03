@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale\RaiseAlerts;
 
 use Codifyo\SymfonyMessengerAutoScale\AggregatingReceiverMessageCount;
@@ -10,14 +12,14 @@ use Psr\Container\ContainerInterface;
 
 final class PoolBackedUpRaiseAlerts implements RaiseAlerts
 {
-    private $receiversById;
-
-    public function __construct(ContainerInterface $receiversById) {
-        $this->receiversById = $receiversById;
+    public function __construct(private readonly ContainerInterface $receiversById)
+    {
     }
 
-    public function __invoke(SupervisorPoolConfig $poolConfig): iterable {
-        $backedUpAlertThreshold = $poolConfig->poolConfig()->attributes()['backed_up_alert_threshold'] ?? null;
+    /** @return list<PoolBackedUpAlert> */
+    public function __invoke(SupervisorPoolConfig $poolConfig): iterable
+    {
+        $backedUpAlertThreshold = $poolConfig->poolConfig()->backedUpAlertThreshold();
         if (!$backedUpAlertThreshold) {
             return [];
         }
@@ -25,7 +27,7 @@ final class PoolBackedUpRaiseAlerts implements RaiseAlerts
         $getMessageCount = AggregatingReceiverMessageCount::createFromReceiverIds($poolConfig->receiverIds(), $this->receiversById);
         $total = $getMessageCount->getMessageCount();
 
-        return $total > intval($backedUpAlertThreshold)
+        return $total > $backedUpAlertThreshold
             ? [new PoolBackedUpAlert($poolConfig->name(), $backedUpAlertThreshold, $total)]
             : [];
     }

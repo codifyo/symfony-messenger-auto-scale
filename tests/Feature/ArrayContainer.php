@@ -1,24 +1,25 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature;
 
 use Psr\Container\ContainerInterface;
 
 final class ArrayContainer implements ContainerInterface
 {
-    /** @var array<string, mixed> */
-    private array $services;
-
     /** @param array<string, mixed> $services */
-    public function __construct(array $services) {
-        $this->services = $services;
+    public function __construct(private array $services)
+    {
     }
 
-    public function get(string $id): mixed {
+    public function get(string $id): mixed
+    {
         return $this->services[$id];
     }
 
-    public function has(string $id): bool {
+    public function has(string $id): bool
+    {
         return isset($this->services[$id]);
     }
 }
