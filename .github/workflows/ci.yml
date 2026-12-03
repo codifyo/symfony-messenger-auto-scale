@@ -68,7 +68,7 @@ jobs:
           dependency-versions: ${{ matrix.dependencies || 'highest' }}
 
       - name: Installed versions
-        run: composer show symfony/framework-bundle symfony/messenger phpunit/phpunit | grep -E '^(name|versions)'
+        run: composer show | grep -E '^(symfony/(framework-bundle|messenger|redis-messenger)|phpunit/phpunit|psr/log) '
 
       - name: Run tests
         run: vendor/bin/phpunit
