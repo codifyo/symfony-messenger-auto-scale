@@ -18,15 +18,23 @@ final class CommandsTest extends TestCase
     /** @var callable|null */
     private $previousExceptionHandler;
 
+    private string|false $previousShellVerbosity = false;
+
     protected function setUp(): void
     {
         $this->previousExceptionHandler = set_exception_handler(null);
         set_exception_handler($this->previousExceptionHandler);
+
+        // phpunit.xml.dist sets SHELL_VERBOSITY=-1 (quiet). Recent Symfony versions isolate it in ApplicationTester,
+        // Symfony 6.4.0 does not: use the normal verbosity to read the output of the commands.
+        $this->previousShellVerbosity = getenv('SHELL_VERBOSITY');
+        $this->setShellVerbosity('0');
     }
 
     protected function tearDown(): void
     {
         $this->kernel?->shutdown();
+        $this->setShellVerbosity(false === $this->previousShellVerbosity ? null : $this->previousShellVerbosity);
 
         // The console application registers an exception handler (as KernelTestCase does, restore the previous one).
         for ($i = 0; $i < 10; ++$i) {
@@ -97,6 +105,19 @@ final class CommandsTest extends TestCase
 
         $tester->run(['command' => 'messenger-auto-scale:pool:status']);
         self::assertMatchesRegularExpression('/catalog\s*\|.*\|\s*1\s*\|/', $tester->getDisplay(), 'The paused pool should stop.');
+    }
+
+    private function setShellVerbosity(?string $verbosity): void
+    {
+        if (null === $verbosity) {
+            putenv('SHELL_VERBOSITY');
+            unset($_ENV['SHELL_VERBOSITY'], $_SERVER['SHELL_VERBOSITY']);
+
+            return;
+        }
+
+        putenv('SHELL_VERBOSITY='.$verbosity);
+        $_ENV['SHELL_VERBOSITY'] = $_SERVER['SHELL_VERBOSITY'] = $verbosity;
     }
 
     private function runCommand(string $name): ApplicationTester
