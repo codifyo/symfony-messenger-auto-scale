@@ -74,6 +74,67 @@ final class BundleTest extends TestCase
         $this->then_the_message_info_file_matches_the_messages_sent();
     }
 
+    #[Test]
+    public function stopping_the_supervisor_stops_its_workers(): void
+    {
+        if (!is_dir('/proc/self')) {
+            $this->markTestSkipped('Lists the worker processes through /proc (Linux).');
+        }
+
+        $this->given_the_message_info_file_is_reset();
+        $this->given_redis_is_empty();
+        $this->given_the_kernel_is_booted_with_config($this->messengerAndAutoScaleConfig());
+        $this->given_the_supervisor_is_started();
+        $this->when_the_messages_are_dispatched();
+        $this->assertNotSame([], $this->findWorkerPids(), 'The supervisor should have started workers.');
+
+        $this->when_the_supervisor_receives_sigterm();
+
+        $this->assertTrue(
+            $this->waitUntil(fn (): bool => [] === $this->findWorkerPids()),
+            'Workers are still running after the supervisor stopped: '.implode(', ', $this->findWorkerPids()).$this->supervisorOutput()
+        );
+    }
+
+    private function when_the_supervisor_receives_sigterm(): void
+    {
+        // Process::stop() sends SIGTERM, then SIGKILL if the process is still running after the timeout.
+        $startedAt = microtime(true);
+        $this->proc?->stop(30);
+        $this->assertFalse($this->proc?->isRunning() ?? false);
+        $this->assertLessThan(15, microtime(true) - $startedAt, 'The supervisor took too long to stop.'.$this->supervisorOutput());
+    }
+
+    private function supervisorOutput(): string
+    {
+        if (!$this->proc) {
+            return '';
+        }
+        $lines = \array_slice(explode('
+', trim($this->proc->getOutput().$this->proc->getErrorOutput())), -40);
+
+        return '
+Supervisor output (exit code '.var_export($this->proc->getExitCode(), true).'):
+'.implode('
+', $lines);
+    }
+
+    /** @return list<int> pids of the messenger:consume processes started by the fixture console */
+    private function findWorkerPids(): array
+    {
+        $console = realpath(__DIR__.'/Fixtures/console');
+        $pids = [];
+        foreach (glob('/proc/[0-9]*/cmdline') ?: [] as $cmdlineFile) {
+            // Workers are started as: <php binary> <console> messenger:consume <receivers...>
+            $arguments = explode("\0", (string) @file_get_contents($cmdlineFile));
+            if (realpath($arguments[1] ?? '') === $console && 'messenger:consume' === ($arguments[2] ?? null)) {
+                $pids[] = (int) basename(\dirname($cmdlineFile));
+            }
+        }
+
+        return $pids;
+    }
+
     public function alerts_system(): void
     {
         // setup a queue that's overflowing
@@ -119,10 +180,10 @@ final class BundleTest extends TestCase
 
     private function given_the_supervisor_is_started(): void
     {
-        $this->proc = new Process([__DIR__.'/Fixtures/console', 'krak:auto-scale:consume']);
+        // Verbose output (logs of the supervisor on stderr) to explain a failure.
+        $this->proc = new Process([\PHP_BINARY, __DIR__.'/Fixtures/console', 'messenger-auto-scale:consume'], null, ['SHELL_VERBOSITY' => '3']);
         $this->proc
             ->setTimeout(null)
-            ->disableOutput()
             ->start();
     }
 

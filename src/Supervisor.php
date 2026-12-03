@@ -9,6 +9,7 @@ use Codifyo\SymfonyMessengerAutoScale\AutoScale\MinMaxClipAutoScale;
 use Codifyo\SymfonyMessengerAutoScale\AutoScale\QueueSizeMessageRateAutoScale;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
+use Psr\Log\LogLevel;
 use Psr\Log\NullLogger;
 
 /**
@@ -45,20 +46,37 @@ final class Supervisor
 
     public function run(): void
     {
-        $this->registerPcntlSignalHandlers();
+        $this->registerSignalHandlers();
 
         $workerPools = $this->createWorkersFromPoolConfigs($this->supervisorPoolConfigs);
-        $timeSinceLastCall = null;
-        while (!$this->shouldShutdown) {
-            foreach ($workerPools as $pool) {
-                $pool->manage($timeSinceLastCall);
+        try {
+            $timeSinceLastCall = null;
+            while (!$this->shouldShutdown) {
+                foreach ($workerPools as $pool) {
+                    $pool->manage($timeSinceLastCall);
+                }
+                sleep(self::SLEEP_TIME);
+                $timeSinceLastCall = self::SLEEP_TIME;
             }
-            sleep(self::SLEEP_TIME);
-            $timeSinceLastCall = self::SLEEP_TIME;
+        } finally {
+            // Also when managing a pool failed (e.g. the transport or the cache is unreachable): never leave
+            // orphan workers behind.
+            $this->stopPools($workerPools);
         }
+    }
 
+    /** @param list<WorkerPool<mixed>> $workerPools */
+    private function stopPools(array $workerPools): void
+    {
         foreach ($workerPools as $pool) {
-            $pool->stop();
+            try {
+                $pool->stop();
+            } catch (\Throwable $exception) {
+                $this->logger->log(LogLevel::ERROR, 'An error occurred while stopping a worker pool: '.$exception->getMessage(), [
+                    'messenger_auto_scale_event' => 'supervisor_stop_error',
+                    'exception' => $exception,
+                ]);
+            }
         }
     }
 
@@ -96,13 +114,36 @@ final class Supervisor
         ), $supervisorPoolConfigs);
     }
 
-    private function registerPcntlSignalHandlers(): void
+    /**
+     * Stop the workers gracefully when the supervisor is asked to stop:
+     * - SIGTERM / SIGINT with the pcntl extension (Linux, macOS),
+     * - Ctrl+C / Ctrl+Break on Windows.
+     * Without them, the supervisor is killed by the signal and its workers keep running.
+     */
+    private function registerSignalHandlers(): void
     {
-        pcntl_async_signals(true);
-        foreach ([\SIGTERM, \SIGINT] as $signal) {
-            pcntl_signal($signal, function (): void {
-                $this->shouldShutdown = true;
-            });
+        if (\function_exists('pcntl_async_signals') && \function_exists('pcntl_signal')) {
+            pcntl_async_signals(true);
+            foreach ([\SIGTERM, \SIGINT] as $signal) {
+                pcntl_signal($signal, $this->requestShutdown(...));
+            }
+
+            return;
         }
+
+        if ('Windows' === \PHP_OS_FAMILY && \function_exists('sapi_windows_set_ctrl_handler')) {
+            sapi_windows_set_ctrl_handler($this->requestShutdown(...));
+
+            return;
+        }
+
+        $this->logger->log(LogLevel::WARNING, 'The pcntl extension is not available: the workers will not be stopped gracefully when the supervisor receives SIGTERM or SIGINT. Install ext-pcntl to handle them.', [
+            'messenger_auto_scale_event' => 'supervisor_no_signal_handler',
+        ]);
+    }
+
+    private function requestShutdown(): void
+    {
+        $this->shouldShutdown = true;
     }
 }

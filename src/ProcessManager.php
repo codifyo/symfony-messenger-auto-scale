@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Codifyo\SymfonyMessengerAutoScale;
 
+use Codifyo\SymfonyMessengerAutoScale\ProcessManager\TerminationDetails;
+
 /**
  * Starts and stops the worker processes of a pool.
  *
@@ -22,4 +24,11 @@ interface ProcessManager
 
     /** @param TProcess $processRef */
     public function getPid(mixed $processRef): ?int;
+
+    /**
+     * How the process ended (exit code, signal…), as far as it is known.
+     *
+     * @param TProcess $processRef
+     */
+    public function getTerminationDetails(mixed $processRef): TerminationDetails;
 }

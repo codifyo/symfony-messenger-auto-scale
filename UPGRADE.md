@@ -38,6 +38,38 @@ messenger_auto_scale:
   pool_control_cache: cache.app
 ```
 
+### Console commands
+
+The commands are renamed; the old names remain as **deprecated aliases** (they print a warning and trigger a
+deprecation) and will be removed in 2.0. Update your process manager configuration (supervisord, systemd, Docker,
+cron…):
+
+| 0.1 | 1.0 |
+|---|---|
+| `krak:auto-scale:consume` | `messenger-auto-scale:consume` |
+| `krak:auto-scale:alert` | `messenger-auto-scale:alert` |
+| `krak:auto-scale:pool:status` | `messenger-auto-scale:pool:status` |
+| `krak:auto-scale:pool:pause` | `messenger-auto-scale:pool:pause` |
+| `krak:auto-scale:pool:resume` | `messenger-auto-scale:pool:resume` |
+| `krak:auto-scale:pool:restart` | `messenger-auto-scale:pool:restart` |
+
+### Workers and signals
+
+- The workers are started with the PHP binary of the supervisor: `php bin/console messenger:consume …` instead of
+  `bin/console messenger:consume …`. The console no longer needs the executable bit, and it works on Windows.
+- `ext-pcntl` is now optional. With it, SIGTERM / SIGINT stop the workers gracefully as before. Without it, Ctrl+C is
+  handled on Windows; elsewhere a warning is logged at startup and the workers are not stopped when the supervisor is
+  killed, so keep `ext-pcntl` installed in production.
+
+### Logs
+
+- Log levels: heartbeats (`pool_running`) are logged at `debug` level, worker restarts (`pool_restart_proc`) at
+  `warning` level, the other events stay at `info` level.
+- `pool_restart_proc` events have a `termination` context: `exit_code`, `signal` and `lifetime_seconds` of the worker
+  that died.
+- The event of a stopped pool is now `pool_stopped` (it was `stopped`, without the pool context), consistent with
+  `pool_stopping`.
+
 ### Deployment
 
 The state of the pools stored in the cache by 0.1 cannot be read by 1.0 (the classes were renamed). Stop the
@@ -61,7 +93,9 @@ Only relevant if your code uses the classes of the bundle (custom auto scale, po
   `Psr\Cache\CacheItemPoolInterface`.
 - **`ProcessManager`** has native types and a template for the process reference:
   `createProcess(): mixed`, `killProcess(mixed $processRef): void`, `isProcessRunning(mixed $processRef): bool`,
-  `getPid(mixed $processRef): ?int`.
+  `getPid(mixed $processRef): ?int`, and a new method
+  `getTerminationDetails(mixed $processRef): ProcessManager\TerminationDetails`.
+- **`EventLogger::logEvent()`** takes an optional log level (default `info`).
 - **`ProcessManager\MockProcessManager`** was a test helper and is no longer part of the package.
 - **`EventLogger`** no longer extends `Psr\Log\AbstractLogger` (incompatible with psr/log 2 and 3): it wraps a logger.
 - **`PoolConfig`** gets typed accessors for its extra options: `workerCommand()`, `workerCommandOptions()`,
@@ -72,6 +106,9 @@ Only relevant if your code uses the classes of the bundle (custom auto scale, po
 ### Bug fixes
 
 - A pool without `min_procs` or `max_procs` no longer crashes the supervisor: a missing bound means "no limit".
+- The supervisor always stops its workers before exiting, also when managing a pool fails (e.g. Redis unreachable):
+  it used to exit and leave the workers running as orphan processes. Workers are stopped before the shared pool
+  state is updated, so a failing cache cannot prevent it either.
 - `sync://` transports are no longer considered as receivers to consume.
 - `symfony/process`, `symfony/cache` and `psr/simple-cache` were used without being required; the dependencies of
   the package are now complete (and PSR-16 is no longer needed).

@@ -7,12 +7,20 @@ namespace Codifyo\SymfonyMessengerAutoScale\Command;
 use Codifyo\SymfonyMessengerAutoScale\RaiseAlerts;
 use Codifyo\SymfonyMessengerAutoScale\SupervisorPoolConfig;
 use Psr\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
+#[AsCommand(
+    name: 'messenger-auto-scale:alert',
+    description: 'Raise any of the configured alerts.',
+    aliases: ['krak:auto-scale:alert'],
+)]
 final class AlertCommand extends Command
 {
+    use DeprecatedAliasTrait;
+
     /** @param list<SupervisorPoolConfig> $supervisorPoolConfigs */
     public function __construct(
         private readonly RaiseAlerts $raiseAlerts,
@@ -20,12 +28,6 @@ final class AlertCommand extends Command
         private readonly array $supervisorPoolConfigs,
     ) {
         parent::__construct();
-    }
-
-    protected function configure(): void
-    {
-        $this->setName('krak:auto-scale:alert')
-            ->setDescription('Raise any of the configured alerts.');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
