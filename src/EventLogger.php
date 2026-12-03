@@ -19,10 +19,13 @@ final class EventLogger
     {
     }
 
-    /** @param array<string, mixed> $context */
-    public function logEvent(string $message, string $event, array $context = []): void
+    /**
+     * @param array<string, mixed> $context
+     * @param LogLevel::*          $level
+     */
+    public function logEvent(string $message, string $event, array $context = [], string $level = LogLevel::INFO): void
     {
-        $this->log(LogLevel::INFO, $message, [
+        $this->log($level, $message, [
             'messenger_auto_scale_event' => $event,
             'messenger_auto_scale_event_'.$event.'_context' => $context,
         ]);

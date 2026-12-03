@@ -6,6 +6,7 @@ namespace Codifyo\SymfonyMessengerAutoScale;
 
 use Codifyo\SymfonyMessengerAutoScale\AutoScale\AutoScaleRequest;
 use Codifyo\SymfonyMessengerAutoScale\PoolControl\WorkerPoolControl;
+use Psr\Log\LogLevel;
 use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
 
 /**
@@ -56,19 +57,37 @@ final class WorkerPool
         $this->autoScaleState = $resp->state();
     }
 
+    /**
+     * Stops all the workers of the pool. The processes are stopped even if the pool control (e.g. a Redis cache)
+     * fails: a supervisor must never leave orphan workers behind.
+     */
     public function stop(): void
     {
-        if (PoolStatus::Stopped === $this->poolControl->getStatus() && 0 === $this->numProcs()) {
+        if (0 === $this->numProcs() && PoolStatus::Stopped === $this->poolControl->getStatus()) {
             return;
         }
 
         $this->logEvent('Stopping Pool', 'stopping');
-        $this->poolControl->updateStatus(PoolStatus::Stopping);
+        try {
+            $this->poolControl->updateStatus(PoolStatus::Stopping);
+        } finally {
+            $this->stopAllProcesses();
+        }
 
-        $this->scaleTo(0);
-
-        $this->logger->logEvent('Pool stopped', 'stopped');
+        $this->poolControl->scaleWorkers(0);
+        $this->logEvent('Pool stopped', 'stopped');
         $this->poolControl->updateStatus(PoolStatus::Stopped);
+    }
+
+    /** Kills every worker process without touching the pool control. */
+    private function stopAllProcesses(): void
+    {
+        while ([] !== $this->procs) {
+            $procRef = $this->procs[\count($this->procs) - 1];
+            array_pop($this->procs);
+            $this->processManager->killProcess($procRef);
+            $this->logEvent('Scaling down worker pool', 'scale', ['direction' => 'down']);
+        }
     }
 
     private function beatHeart(PoolConfig $poolConfig, int $sizeOfQueues, ?int $timeSinceLastCallInSeconds): void
@@ -86,7 +105,7 @@ final class WorkerPool
 
         $this->poolControl->scaleWorkers($this->numProcs());
         $this->poolControl->updateStatus(PoolStatus::Running, $sizeOfQueues);
-        $this->logEvent('Running', 'running', ['sizeOfQueues' => $sizeOfQueues]);
+        $this->logEvent('Running', 'running', ['sizeOfQueues' => $sizeOfQueues], LogLevel::DEBUG);
     }
 
     /** Scales up or down to the expected num procs */
@@ -121,13 +140,16 @@ final class WorkerPool
         $this->poolControl->scaleWorkers($this->numProcs());
     }
 
-    /** @param array<string, mixed> $context */
-    private function logEvent(string $message, string $event, array $context = []): void
+    /**
+     * @param array<string, mixed> $context
+     * @param LogLevel::*          $level
+     */
+    private function logEvent(string $message, string $event, array $context = [], string $level = LogLevel::INFO): void
     {
         $this->logger->logEvent($message, 'pool_'.$event, array_merge([
             'num_procs' => $this->numProcs(),
             'pool' => $this->name,
-        ], $context));
+        ], $context), $level);
     }
 
     private function numProcs(): int
@@ -147,7 +169,8 @@ final class WorkerPool
 
             $this->logEvent('Restarting Process', 'restart_proc', [
                 'pid' => $this->processManager->getPid($proc),
-            ]);
+                'termination' => $this->processManager->getTerminationDetails($proc)->toArray(),
+            ], LogLevel::WARNING);
             $this->processManager->killProcess($proc);
             $procs[] = $this->processManager->createProcess();
         }

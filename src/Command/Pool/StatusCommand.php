@@ -5,18 +5,22 @@ declare(strict_types=1);
 namespace Codifyo\SymfonyMessengerAutoScale\Command\Pool;
 
 use Codifyo\SymfonyMessengerAutoScale\PoolConfig;
+use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Helper\Table;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
+#[AsCommand(
+    name: 'messenger-auto-scale:pool:status',
+    description: 'Show the status of the selected pool (or all if no pool name is given).',
+    aliases: ['krak:auto-scale:pool:status'],
+)]
 final class StatusCommand extends PoolCommand
 {
     protected function configure(): void
     {
-        $this->setName('krak:auto-scale:pool:status')
-            ->setDescription('Show the status of the selected pool (or all if no pool name is given).')
-            ->addPoolArgument('The names of the pools to display the status')
+        $this->addPoolArgument('The names of the pools to display the status')
             ->addOption('poll', 'p', InputOption::VALUE_NONE, 'Poll the pool control indefinitely at an interval')
             ->addOption('poll-interval', 'i', InputOption::VALUE_REQUIRED, 'The interval to poll at, defaults to 5 seconds', 5);
     }

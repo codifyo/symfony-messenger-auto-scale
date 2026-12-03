@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature\ProcessManager;
 
 use Codifyo\SymfonyMessengerAutoScale\ProcessManager;
+use Codifyo\SymfonyMessengerAutoScale\ProcessManager\TerminationDetails;
 
 /**
  * In-memory process manager: processes are integer ids.
@@ -43,6 +44,14 @@ final class MockProcessManager implements ProcessManager
     public function getPid(mixed $processRef): int
     {
         return $processRef;
+    }
+
+    /** @param int $processRef */
+    public function getTerminationDetails(mixed $processRef): TerminationDetails
+    {
+        $isStopped = false === ($this->procsById[$processRef]['isRunning'] ?? true);
+
+        return $isStopped ? new TerminationDetails(1) : new TerminationDetails();
     }
 
     public function stopProcess(int $processId): void

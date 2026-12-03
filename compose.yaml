@@ -3,7 +3,7 @@
 #   docker compose exec php composer install
 #   docker compose exec php composer test
 # Another PHP version: PHP_VERSION=8.1 docker compose up -d --build
-# (then run "composer update" again: vendor/ is shared between PHP versions).
+# (then "composer update" once: each PHP version has its own vendor/ volume).
 services:
   php:
     build:
@@ -14,8 +14,9 @@ services:
     working_dir: /app
     volumes:
       - ./:/app
-      # vendor/ lives in a Docker volume: much faster than a bind mount on Windows and macOS.
-      - vendor:/app/vendor
+      # vendor/ lives in a Docker volume (much faster than a bind mount on Windows and macOS),
+      # one per PHP version so that switching versions does not reinstall everything.
+      - vendor-${PHP_VERSION:-8.4}:/app/vendor
     environment:
       REDIS_HOST: redis
     depends_on:
@@ -25,4 +26,8 @@ services:
     image: redis:7-alpine
 
 volumes:
-  vendor:
+  vendor-8.1:
+  vendor-8.2:
+  vendor-8.3:
+  vendor-8.4:
+  vendor-8.5:

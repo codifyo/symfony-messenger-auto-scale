@@ -25,6 +25,7 @@ final class SymfonyMessengerProcessManagerFactory implements ProcessManagerFacto
         $command = $config->poolConfig()->workerCommand() ?? $this->command;
         $options = $config->poolConfig()->workerCommandOptions() ?? $this->defaultOpts;
 
-        return new SymfonyProcessProcessManager([$this->pathToConsole, $command, ...$options, ...$config->receiverIds()]);
+        // Run the console with the PHP binary of the supervisor: works on Windows and without the executable bit.
+        return new SymfonyProcessProcessManager([\PHP_BINARY, $this->pathToConsole, $command, ...$options, ...$config->receiverIds()]);
     }
 }

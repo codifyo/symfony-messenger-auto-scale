@@ -1,0 +1,12 @@
+# Commands tests: in-memory pool control, no Redis needed.
+framework:
+  cache:
+    pools:
+      test.pool_control:
+        adapter: cache.adapter.array
+
+messenger_auto_scale:
+  pool_control_cache: test.pool_control
+  pools:
+    catalog:
+      receivers: "catalog*"

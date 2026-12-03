@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Codifyo\SymfonyMessengerAutoScale\Command\Pool;
 
+use Codifyo\SymfonyMessengerAutoScale\Command\DeprecatedAliasTrait;
 use Codifyo\SymfonyMessengerAutoScale\PoolControlFactory;
 use Codifyo\SymfonyMessengerAutoScale\SupervisorPoolConfig;
 use Symfony\Component\Console\Command\Command;
@@ -12,6 +13,8 @@ use Symfony\Component\Console\Input\InputInterface;
 
 abstract class PoolCommand extends Command
 {
+    use DeprecatedAliasTrait;
+
     /** @var list<string> */
     protected readonly array $poolNames;
 

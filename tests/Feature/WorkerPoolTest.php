@@ -11,12 +11,14 @@ use Codifyo\SymfonyMessengerAutoScale\EventLogger;
 use Codifyo\SymfonyMessengerAutoScale\PoolConfig;
 use Codifyo\SymfonyMessengerAutoScale\PoolControl\InMemoryPoolControl;
 use Codifyo\SymfonyMessengerAutoScale\PoolStatus;
+use Codifyo\SymfonyMessengerAutoScale\Tests\Feature\PoolControl\FailingPoolControl;
 use Codifyo\SymfonyMessengerAutoScale\Tests\Feature\ProcessManager\MockProcessManager;
 use Codifyo\SymfonyMessengerAutoScale\Tests\TestLogger;
 use Codifyo\SymfonyMessengerAutoScale\WorkerPool;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LogLevel;
 
 final class WorkerPoolTest extends TestCase
 {
@@ -85,6 +87,46 @@ final class WorkerPoolTest extends TestCase
         $this->given_a_proc_is_killed(3);
         $this->when_the_worker_pool_is_managed();
         $this->then_the_total_running_procs_is(5);
+    }
+
+    #[Test]
+    public function stopping_a_worker_pool_kills_the_workers_even_if_the_pool_control_fails(): void
+    {
+        $poolControl = new FailingPoolControl();
+        $this->given_the_unprocessed_message_count_is(3);
+        $workerPool = new WorkerPool('test', $this->getMessageCount, $poolControl, $this->procManager, new QueueSizeMessageRateAutoScale(), $this->logger, (new PoolConfig())->withMessageRate(1));
+        $workerPool->manage(null);
+        $this->assertCount(3, $this->procManager->getProcs());
+
+        $poolControl->failFromNow();
+        try {
+            $workerPool->stop();
+            $this->fail('The failure of the pool control should be reported.');
+        } catch (\RuntimeException) {
+        }
+
+        $this->assertSame([], $this->procManager->getProcs());
+    }
+
+    #[Test]
+    public function logs_a_warning_with_the_termination_details_when_a_worker_dies(): void
+    {
+        $this->given_there_is_a_running_worker_pool_with_num_procs(5);
+        $this->given_a_proc_is_killed(3);
+        $this->when_the_worker_pool_is_managed();
+
+        $restartLogs = array_values(array_filter($this->testLogger->records, static fn (array $record): bool => 'Restarting Process' === $record['message']));
+        $this->assertCount(1, $restartLogs);
+        $this->assertSame(LogLevel::WARNING, $restartLogs[0]['level']);
+        $this->assertEquals([
+            'messenger_auto_scale_event' => 'pool_restart_proc',
+            'messenger_auto_scale_event_pool_restart_proc_context' => [
+                'num_procs' => 5,
+                'pool' => 'test',
+                'pid' => 3,
+                'termination' => ['exit_code' => 1, 'signal' => null, 'lifetime_seconds' => null],
+            ],
+        ], $restartLogs[0]['context']);
     }
 
     #[DataProvider('provide_for_scaling_procs')]

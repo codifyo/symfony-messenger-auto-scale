@@ -63,7 +63,7 @@ services:
         arguments:
             - '@Codifyo\SymfonyMessengerAutoScale\Supervisor'
         tags:
-            - { name: console.command, command: 'krak:auto-scale:consume' }
+            - { name: console.command, command: 'messenger-auto-scale:consume|krak:auto-scale:consume' }
 
     Codifyo\SymfonyMessengerAutoScale\Command\AlertCommand:
         arguments:
@@ -71,26 +71,26 @@ services:
             - '@event_dispatcher'
             - '@krak.messenger_auto_scale.supervisor_pool_configs'
         tags:
-            - { name: console.command, command: 'krak:auto-scale:alert' }
+            - { name: console.command, command: 'messenger-auto-scale:alert|krak:auto-scale:alert' }
 
     Codifyo\SymfonyMessengerAutoScale\Command\Pool\PauseCommand:
         arguments: &pool_command_arguments
             - '@Codifyo\SymfonyMessengerAutoScale\PoolControlFactory'
             - '@krak.messenger_auto_scale.supervisor_pool_configs'
         tags:
-            - { name: console.command, command: 'krak:auto-scale:pool:pause' }
+            - { name: console.command, command: 'messenger-auto-scale:pool:pause|krak:auto-scale:pool:pause' }
 
     Codifyo\SymfonyMessengerAutoScale\Command\Pool\RestartCommand:
         arguments: *pool_command_arguments
         tags:
-            - { name: console.command, command: 'krak:auto-scale:pool:restart' }
+            - { name: console.command, command: 'messenger-auto-scale:pool:restart|krak:auto-scale:pool:restart' }
 
     Codifyo\SymfonyMessengerAutoScale\Command\Pool\ResumeCommand:
         arguments: *pool_command_arguments
         tags:
-            - { name: console.command, command: 'krak:auto-scale:pool:resume' }
+            - { name: console.command, command: 'messenger-auto-scale:pool:resume|krak:auto-scale:pool:resume' }
 
     Codifyo\SymfonyMessengerAutoScale\Command\Pool\StatusCommand:
         arguments: *pool_command_arguments
         tags:
-            - { name: console.command, command: 'krak:auto-scale:pool:status' }
+            - { name: console.command, command: 'messenger-auto-scale:pool:status|krak:auto-scale:pool:status' }
