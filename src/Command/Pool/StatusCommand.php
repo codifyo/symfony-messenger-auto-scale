@@ -1,8 +1,8 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\Command\Pool;
+namespace Codifyo\SymfonyMessengerAutoScale\Command\Pool;
 
-use Krak\SymfonyMessengerAutoScale\PoolConfig;
+use Codifyo\SymfonyMessengerAutoScale\PoolConfig;
 use Symfony\Component\Console\Helper\Table;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;

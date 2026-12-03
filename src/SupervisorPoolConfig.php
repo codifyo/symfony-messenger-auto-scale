@@ -1,6 +1,6 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale;
+namespace Codifyo\SymfonyMessengerAutoScale;
 
 /**
  * Wrapper of the pool config used by the supervisor and setup of the system.

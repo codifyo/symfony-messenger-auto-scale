@@ -1,9 +1,9 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\Tests\Feature\Bundle;
+namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Bundle;
 
-use Krak\SymfonyMessengerAutoScale\MessengerAutoScaleBundle;
-use Krak\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\TestFixtureBundle;
+use Codifyo\SymfonyMessengerAutoScale\MessengerAutoScaleBundle;
+use Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\TestFixtureBundle;
 use Krak\SymfonyMessengerRedis\MessengerRedisBundle;
 use Nyholm\BundleTest\CompilerPass\PublicServicePass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;

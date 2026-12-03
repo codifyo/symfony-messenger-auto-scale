@@ -1,9 +1,9 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\Tests\Feature;
+namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature;
 
-use Krak\SymfonyMessengerAutoScale\AutoScale;
-use Krak\SymfonyMessengerAutoScale\PoolConfig;
+use Codifyo\SymfonyMessengerAutoScale\AutoScale;
+use Codifyo\SymfonyMessengerAutoScale\PoolConfig;
 use PHPUnit\Framework\TestCase;
 
 final class AutoScaleTest extends TestCase

@@ -1,8 +1,8 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\ProcessManager;
+namespace Codifyo\SymfonyMessengerAutoScale\ProcessManager;
 
-use Krak\SymfonyMessengerAutoScale\ProcessManager;
+use Codifyo\SymfonyMessengerAutoScale\ProcessManager;
 use Symfony\Component\Process\Process;
 
 final class SymfonyProcessProcessManager implements ProcessManager

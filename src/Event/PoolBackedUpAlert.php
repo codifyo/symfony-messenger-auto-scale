@@ -1,6 +1,6 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\Event;
+namespace Codifyo\SymfonyMessengerAutoScale\Event;
 
 final class PoolBackedUpAlert
 {

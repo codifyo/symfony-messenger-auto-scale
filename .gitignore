@@ -1,5 +1,8 @@
-/vendor
+/vendor/
 /composer.lock
 /var/
-/tests/Feature/Fixtures/_message-info.txt
+/.phpunit.cache/
 .phpunit.result.cache
+/.php-cs-fixer.cache
+/compose.override.yaml
+/tests/Feature/Fixtures/_message-info.txt

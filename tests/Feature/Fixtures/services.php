@@ -2,8 +2,8 @@
 
 namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 
-use Krak\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\Message\{HandleCatalogMessage, HandleSalesMessage, HandleSalesOrderMessage};
-use Krak\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\RequiresSupervisorPoolConfigs;
+use Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\Message\{HandleCatalogMessage, HandleSalesMessage, HandleSalesOrderMessage};
+use Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\RequiresSupervisorPoolConfigs;
 
 return static function(ContainerConfigurator $configurator) {
     $configurator

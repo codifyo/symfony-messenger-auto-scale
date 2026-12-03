@@ -1,6 +1,6 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\Tests\Feature;
+namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature;
 
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface;

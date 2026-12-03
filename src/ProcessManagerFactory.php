@@ -1,6 +1,6 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale;
+namespace Codifyo\SymfonyMessengerAutoScale;
 
 interface ProcessManagerFactory
 {

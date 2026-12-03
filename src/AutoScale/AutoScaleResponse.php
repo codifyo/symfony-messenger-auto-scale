@@ -1,6 +1,6 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\AutoScale;
+namespace Codifyo\SymfonyMessengerAutoScale\AutoScale;
 
 final class AutoScaleResponse
 {

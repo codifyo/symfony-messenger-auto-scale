@@ -1,8 +1,8 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\Tests\Feature;
+namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature;
 
-use Krak\SymfonyMessengerAutoScale\ProcessManager;
+use Codifyo\SymfonyMessengerAutoScale\ProcessManager;
 use PHPUnit\Framework\TestCase;
 
 abstract class ProcessManagerTestOutline extends TestCase

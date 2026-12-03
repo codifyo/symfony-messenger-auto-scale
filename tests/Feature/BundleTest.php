@@ -1,13 +1,13 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\Tests\Feature;
+namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature;
 
-use Krak\SymfonyMessengerAutoScale\{
+use Codifyo\SymfonyMessengerAutoScale\{
     AggregatingReceiverMessageCount,
     MessengerAutoScaleBundle,
     SupervisorPoolConfig
 };
-use Krak\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\RequiresSupervisorPoolConfigs;
+use Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\RequiresSupervisorPoolConfigs;
 use Krak\SymfonyMessengerRedis\MessengerRedisBundle;
 use Nyholm\BundleTest\BaseBundleTestCase;
 use Nyholm\BundleTest\CompilerPass\PublicServicePass;

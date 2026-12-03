@@ -1,8 +1,8 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\Command;
+namespace Codifyo\SymfonyMessengerAutoScale\Command;
 
-use Krak\SymfonyMessengerAutoScale\Supervisor;
+use Codifyo\SymfonyMessengerAutoScale\Supervisor;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;

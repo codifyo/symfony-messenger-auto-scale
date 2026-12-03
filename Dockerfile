@@ -1,8 +1,18 @@
-FROM php:7.4-cli
+# Development / test image. Override the PHP version with:
+#   PHP_VERSION=8.1 docker compose build
+ARG PHP_VERSION=8.4
 
-RUN apt-get update && apt-get install -y git zip
+FROM php:${PHP_VERSION}-cli
 
-COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/bin/
-RUN install-php-extensions redis pcntl
+COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
 
-COPY --from=composer:2.5.4 /usr/bin/composer /usr/bin/composer
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git unzip \
+    && rm -rf /var/lib/apt/lists/* \
+    && install-php-extensions pcntl posix redis zip
+
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+
+ENV COMPOSER_ALLOW_SUPERUSER=1
+
+WORKDIR /app

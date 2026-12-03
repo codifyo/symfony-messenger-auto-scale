@@ -1,9 +1,9 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale;
+namespace Codifyo\SymfonyMessengerAutoScale;
 
-use Krak\SymfonyMessengerAutoScale\AutoScale\AutoScaleRequest;
-use Krak\SymfonyMessengerAutoScale\AutoScale\AutoScaleResponse;
+use Codifyo\SymfonyMessengerAutoScale\AutoScale\AutoScaleRequest;
+use Codifyo\SymfonyMessengerAutoScale\AutoScale\AutoScaleResponse;
 
 /** Service responsible for determining the appropriate size of the pool based off of current state of pool and config */
 interface AutoScale

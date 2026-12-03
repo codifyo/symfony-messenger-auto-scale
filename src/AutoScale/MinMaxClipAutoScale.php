@@ -1,8 +1,8 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\AutoScale;
+namespace Codifyo\SymfonyMessengerAutoScale\AutoScale;
 
-use Krak\SymfonyMessengerAutoScale\AutoScale;
+use Codifyo\SymfonyMessengerAutoScale\AutoScale;
 
 final class MinMaxClipAutoScale implements AutoScale
 {

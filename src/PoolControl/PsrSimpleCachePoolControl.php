@@ -1,10 +1,10 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\PoolControl;
+namespace Codifyo\SymfonyMessengerAutoScale\PoolControl;
 
-use Krak\SymfonyMessengerAutoScale\PoolControl;
-use Krak\SymfonyMessengerAutoScale\PoolConfig;
-use Krak\SymfonyMessengerAutoScale\PoolStatus;
+use Codifyo\SymfonyMessengerAutoScale\PoolControl;
+use Codifyo\SymfonyMessengerAutoScale\PoolConfig;
+use Codifyo\SymfonyMessengerAutoScale\PoolStatus;
 use Psr\SimpleCache\CacheInterface;
 
 final class PsrSimpleCachePoolControl implements ActorPoolControl, WorkerPoolControl

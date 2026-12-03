@@ -1,8 +1,8 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\Tests\Unit\Internal;
+namespace Codifyo\SymfonyMessengerAutoScale\Tests\Unit\Internal;
 
-use Krak\SymfonyMessengerAutoScale\Internal\Glob;
+use Codifyo\SymfonyMessengerAutoScale\Internal\Glob;
 use PHPUnit\Framework\TestCase;
 
 final class GlobTest extends TestCase

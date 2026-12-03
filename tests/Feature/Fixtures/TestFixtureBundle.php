@@ -1,6 +1,6 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\Tests\Feature\Fixtures;
+namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures;
 
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;

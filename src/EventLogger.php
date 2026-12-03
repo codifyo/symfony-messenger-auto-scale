@@ -1,6 +1,6 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale;
+namespace Codifyo\SymfonyMessengerAutoScale;
 
 use Psr\Log\AbstractLogger;
 use Psr\Log\LoggerInterface;

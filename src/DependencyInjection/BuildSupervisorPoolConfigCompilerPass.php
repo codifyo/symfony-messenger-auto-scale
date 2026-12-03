@@ -1,10 +1,10 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\DependencyInjection;
+namespace Codifyo\SymfonyMessengerAutoScale\DependencyInjection;
 
-use Krak\SymfonyMessengerAutoScale\Internal\Glob;
-use Krak\SymfonyMessengerAutoScale\PoolConfig;
-use Krak\SymfonyMessengerAutoScale\SupervisorPoolConfig;
+use Codifyo\SymfonyMessengerAutoScale\Internal\Glob;
+use Codifyo\SymfonyMessengerAutoScale\PoolConfig;
+use Codifyo\SymfonyMessengerAutoScale\SupervisorPoolConfig;
 use Symfony\Bundle\FrameworkBundle;
 use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;

@@ -1,9 +1,9 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\PoolControl;
+namespace Codifyo\SymfonyMessengerAutoScale\PoolControl;
 
-use Krak\SymfonyMessengerAutoScale\PoolConfig;
-use Krak\SymfonyMessengerAutoScale\PoolControl;
+use Codifyo\SymfonyMessengerAutoScale\PoolConfig;
+use Codifyo\SymfonyMessengerAutoScale\PoolControl;
 
 /**
  * Access to the PoolControl from an external actor who can

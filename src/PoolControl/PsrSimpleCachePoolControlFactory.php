@@ -1,8 +1,8 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\PoolControl;
+namespace Codifyo\SymfonyMessengerAutoScale\PoolControl;
 
-use Krak\SymfonyMessengerAutoScale\PoolControlFactory;
+use Codifyo\SymfonyMessengerAutoScale\PoolControlFactory;
 use Psr\SimpleCache\CacheInterface;
 
 final class PsrSimpleCachePoolControlFactory implements PoolControlFactory

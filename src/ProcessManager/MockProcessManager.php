@@ -1,8 +1,8 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\ProcessManager;
+namespace Codifyo\SymfonyMessengerAutoScale\ProcessManager;
 
-use Krak\SymfonyMessengerAutoScale\ProcessManager;
+use Codifyo\SymfonyMessengerAutoScale\ProcessManager;
 
 final class MockProcessManager implements ProcessManager
 {

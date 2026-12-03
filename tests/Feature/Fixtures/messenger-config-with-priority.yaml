@@ -12,4 +12,4 @@ framework:
         dsn: 'redis://redis:6379?queue=catalog'
         options: { priority: 1 }
     routing:
-      'Krak\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\Message\CatalogMessage': [catalog_low, catalog, catalog_high, catalog_highest]
+      'Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\Message\CatalogMessage': [catalog_low, catalog, catalog_high, catalog_highest]

@@ -1,10 +1,10 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\ProcessManager;
+namespace Codifyo\SymfonyMessengerAutoScale\ProcessManager;
 
-use Krak\SymfonyMessengerAutoScale\ProcessManager;
-use Krak\SymfonyMessengerAutoScale\ProcessManagerFactory;
-use Krak\SymfonyMessengerAutoScale\SupervisorPoolConfig;
+use Codifyo\SymfonyMessengerAutoScale\ProcessManager;
+use Codifyo\SymfonyMessengerAutoScale\ProcessManagerFactory;
+use Codifyo\SymfonyMessengerAutoScale\SupervisorPoolConfig;
 
 /**
  * Create symfony process process manager with the symfony messenger:consume defaults.

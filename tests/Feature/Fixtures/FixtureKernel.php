@@ -1,8 +1,8 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\Tests\Feature\Fixtures;
+namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures;
 
-use Krak\SymfonyMessengerAutoScale\MessengerAutoScaleBundle;
+use Codifyo\SymfonyMessengerAutoScale\MessengerAutoScaleBundle;
 use Krak\SymfonyMessengerRedis\MessengerRedisBundle;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
