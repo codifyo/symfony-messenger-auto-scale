@@ -1,6 +1,6 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\Message;
+namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\Message;
 
 final class CatalogMessage
 {

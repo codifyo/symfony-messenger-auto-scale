@@ -1,0 +1,15 @@
+# Always use LF line endings (shell scripts such as tests/Feature/Fixtures/console run inside Linux containers)
+* text=auto eol=lf
+
+# Keep development files out of the Composer dist archive
+/.gitattributes export-ignore
+/.github export-ignore
+/.gitignore export-ignore
+/.php-cs-fixer.dist.php export-ignore
+/compose.yaml export-ignore
+/Dockerfile export-ignore
+/docs export-ignore
+/phpstan.dist.neon export-ignore
+/phpunit.xml.dist export-ignore
+/rector.php export-ignore
+/tests export-ignore

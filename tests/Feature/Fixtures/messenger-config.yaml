@@ -5,5 +5,5 @@ framework:
       sales: 'redis://redis:6379?queue=sales'
       sales_order: 'redis://redis:6379?queue=sales_order'
     routing:
-      'Krak\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\Message\CatalogMessage': catalog
-      'Krak\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\Message\SalesMessage': [sales, sales_order]
+      'Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\Message\CatalogMessage': catalog
+      'Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\Message\SalesMessage': [sales, sales_order]

@@ -1,6 +1,6 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale;
+namespace Codifyo\SymfonyMessengerAutoScale;
 
 use Psr\Container\ContainerInterface;
 use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;

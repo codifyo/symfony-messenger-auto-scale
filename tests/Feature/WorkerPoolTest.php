@@ -1,15 +1,15 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\Tests\Feature;
+namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature;
 
-use Krak\SymfonyMessengerAutoScale\AutoScale\DebouncingAutoScale;
-use Krak\SymfonyMessengerAutoScale\AutoScale\QueueSizeMessageRateAutoScale;
-use Krak\SymfonyMessengerAutoScale\EventLogger;
-use Krak\SymfonyMessengerAutoScale\PoolConfig;
-use Krak\SymfonyMessengerAutoScale\PoolControl\InMemoryPoolControl;
-use Krak\SymfonyMessengerAutoScale\PoolStatus;
-use Krak\SymfonyMessengerAutoScale\ProcessManager\MockProcessManager;
-use Krak\SymfonyMessengerAutoScale\WorkerPool;
+use Codifyo\SymfonyMessengerAutoScale\AutoScale\DebouncingAutoScale;
+use Codifyo\SymfonyMessengerAutoScale\AutoScale\QueueSizeMessageRateAutoScale;
+use Codifyo\SymfonyMessengerAutoScale\EventLogger;
+use Codifyo\SymfonyMessengerAutoScale\PoolConfig;
+use Codifyo\SymfonyMessengerAutoScale\PoolControl\InMemoryPoolControl;
+use Codifyo\SymfonyMessengerAutoScale\PoolStatus;
+use Codifyo\SymfonyMessengerAutoScale\ProcessManager\MockProcessManager;
+use Codifyo\SymfonyMessengerAutoScale\WorkerPool;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\Test\TestLogger;
 use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;

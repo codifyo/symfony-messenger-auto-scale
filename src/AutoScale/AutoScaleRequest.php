@@ -1,8 +1,8 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\AutoScale;
+namespace Codifyo\SymfonyMessengerAutoScale\AutoScale;
 
-use Krak\SymfonyMessengerAutoScale\PoolConfig;
+use Codifyo\SymfonyMessengerAutoScale\PoolConfig;
 
 final class AutoScaleRequest
 {

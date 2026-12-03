@@ -1,9 +1,9 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale;
+namespace Codifyo\SymfonyMessengerAutoScale;
 
-use Krak\SymfonyMessengerAutoScale\AutoScale\AutoScaleRequest;
-use Krak\SymfonyMessengerAutoScale\PoolControl\WorkerPoolControl;
+use Codifyo\SymfonyMessengerAutoScale\AutoScale\AutoScaleRequest;
+use Codifyo\SymfonyMessengerAutoScale\PoolControl\WorkerPoolControl;
 use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ReceiverInterface;
 

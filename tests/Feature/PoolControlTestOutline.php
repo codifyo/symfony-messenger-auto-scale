@@ -1,10 +1,10 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\Tests\Feature;
+namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature;
 
-use Krak\SymfonyMessengerAutoScale\PoolControl;
-use Krak\SymfonyMessengerAutoScale\PoolConfig;
-use Krak\SymfonyMessengerAutoScale\PoolStatus;
+use Codifyo\SymfonyMessengerAutoScale\PoolControl;
+use Codifyo\SymfonyMessengerAutoScale\PoolConfig;
+use Codifyo\SymfonyMessengerAutoScale\PoolStatus;
 use PHPUnit\Framework\TestCase;
 
 abstract class PoolControlTestOutline extends TestCase

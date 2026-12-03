@@ -1,8 +1,8 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\Command;
+namespace Codifyo\SymfonyMessengerAutoScale\Command;
 
-use Krak\SymfonyMessengerAutoScale\RaiseAlerts;
+use Codifyo\SymfonyMessengerAutoScale\RaiseAlerts;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;

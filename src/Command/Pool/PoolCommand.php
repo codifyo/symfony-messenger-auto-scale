@@ -1,9 +1,9 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\Command\Pool;
+namespace Codifyo\SymfonyMessengerAutoScale\Command\Pool;
 
-use Krak\SymfonyMessengerAutoScale\PoolControlFactory;
-use Krak\SymfonyMessengerAutoScale\SupervisorPoolConfig;
+use Codifyo\SymfonyMessengerAutoScale\PoolControlFactory;
+use Codifyo\SymfonyMessengerAutoScale\SupervisorPoolConfig;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;

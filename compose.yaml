@@ -1,0 +1,22 @@
+# Local development environment: PHP (with pcntl, posix, redis) + Redis.
+#   docker compose up -d
+#   docker compose exec php composer install
+#   docker compose exec php composer test
+# Another PHP version: PHP_VERSION=8.1 docker compose up -d --build
+services:
+  php:
+    build:
+      context: .
+      args:
+        PHP_VERSION: ${PHP_VERSION:-8.4}
+    command: ["tail", "-f", "/dev/null"]
+    working_dir: /app
+    volumes:
+      - ./:/app
+    environment:
+      REDIS_HOST: redis
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:7-alpine

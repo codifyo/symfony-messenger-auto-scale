@@ -1,6 +1,6 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\Internal;
+namespace Codifyo\SymfonyMessengerAutoScale\Internal;
 
 /**
  * Implements simple glob matching on strings (used for receiver pattern)

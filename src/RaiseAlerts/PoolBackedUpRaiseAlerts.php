@@ -1,11 +1,11 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\RaiseAlerts;
+namespace Codifyo\SymfonyMessengerAutoScale\RaiseAlerts;
 
-use Krak\SymfonyMessengerAutoScale\AggregatingReceiverMessageCount;
-use Krak\SymfonyMessengerAutoScale\Event\PoolBackedUpAlert;
-use Krak\SymfonyMessengerAutoScale\RaiseAlerts;
-use Krak\SymfonyMessengerAutoScale\SupervisorPoolConfig;
+use Codifyo\SymfonyMessengerAutoScale\AggregatingReceiverMessageCount;
+use Codifyo\SymfonyMessengerAutoScale\Event\PoolBackedUpAlert;
+use Codifyo\SymfonyMessengerAutoScale\RaiseAlerts;
+use Codifyo\SymfonyMessengerAutoScale\SupervisorPoolConfig;
 use Psr\Container\ContainerInterface;
 
 final class PoolBackedUpRaiseAlerts implements RaiseAlerts

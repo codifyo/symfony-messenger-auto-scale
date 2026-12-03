@@ -1,9 +1,9 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\RaiseAlerts;
+namespace Codifyo\SymfonyMessengerAutoScale\RaiseAlerts;
 
-use Krak\SymfonyMessengerAutoScale\RaiseAlerts;
-use Krak\SymfonyMessengerAutoScale\SupervisorPoolConfig;
+use Codifyo\SymfonyMessengerAutoScale\RaiseAlerts;
+use Codifyo\SymfonyMessengerAutoScale\SupervisorPoolConfig;
 
 final class ChainRaiseAlerts implements RaiseAlerts
 {

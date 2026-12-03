@@ -1,9 +1,9 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\PoolControl;
+namespace Codifyo\SymfonyMessengerAutoScale\PoolControl;
 
-use Krak\SymfonyMessengerAutoScale\PoolControl;
-use Krak\SymfonyMessengerAutoScale\PoolStatus;
+use Codifyo\SymfonyMessengerAutoScale\PoolControl;
+use Codifyo\SymfonyMessengerAutoScale\PoolStatus;
 
 /**
  * Access to the PoolControl from the Worker which

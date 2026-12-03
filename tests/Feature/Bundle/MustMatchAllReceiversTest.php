@@ -1,6 +1,6 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\Tests\Feature\Bundle;
+namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Bundle;
 
 use Nyholm\BundleTest\BaseBundleTestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;

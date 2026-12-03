@@ -1,9 +1,9 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\Tests\Feature\PoolControl;
+namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature\PoolControl;
 
-use Krak\SymfonyMessengerAutoScale\PoolControl;
-use Krak\SymfonyMessengerAutoScale\Tests\Feature\PoolControlTestOutline;
+use Codifyo\SymfonyMessengerAutoScale\PoolControl;
+use Codifyo\SymfonyMessengerAutoScale\Tests\Feature\PoolControlTestOutline;
 
 final class InMemoryPoolControlTest extends PoolControlTestOutline
 {

@@ -1,9 +1,9 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale;
+namespace Codifyo\SymfonyMessengerAutoScale;
 
-use Krak\SymfonyMessengerAutoScale\PoolControl\ActorPoolControl;
-use Krak\SymfonyMessengerAutoScale\PoolControl\WorkerPoolControl;
+use Codifyo\SymfonyMessengerAutoScale\PoolControl\ActorPoolControl;
+use Codifyo\SymfonyMessengerAutoScale\PoolControl\WorkerPoolControl;
 
 interface PoolControlFactory
 {

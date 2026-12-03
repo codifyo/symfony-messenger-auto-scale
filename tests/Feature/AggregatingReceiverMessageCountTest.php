@@ -1,8 +1,8 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\Tests\Feature;
+namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature;
 
-use Krak\SymfonyMessengerAutoScale\AggregatingReceiverMessageCount;
+use Codifyo\SymfonyMessengerAutoScale\AggregatingReceiverMessageCount;
 use PHPUnit\Framework\TestCase;
 
 final class AggregatingReceiverMessageCountTest extends TestCase

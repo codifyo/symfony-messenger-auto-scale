@@ -1,8 +1,8 @@
 <?php
 
-namespace Krak\SymfonyMessengerAutoScale\Tests\Feature\Fixtures;
+namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures;
 
-use Krak\SymfonyMessengerAutoScale\SupervisorPoolConfig;
+use Codifyo\SymfonyMessengerAutoScale\SupervisorPoolConfig;
 
 final class RequiresSupervisorPoolConfigs
 {

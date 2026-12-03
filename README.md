@@ -1,6 +1,11 @@
 # Symfony Messenger Auto Scaling
 
-![PHP Tests](https://github.com/krakphp/symfony-messenger-auto-scale/workflows/PHP%20Tests/badge.svg?branch=master&event=push)
+> **Maintained fork of [krakphp/symfony-messenger-auto-scale](https://github.com/krakphp/symfony-messenger-auto-scale)**
+> by RJ Garcia, which is no longer maintained.
+>
+> 🚧 Work in progress towards **1.0**: support for PHP 8.1+ and Symfony 6.4 / 7.4 / 8, cleaned-up dependencies,
+> graceful shutdown and configurable scalers. Not released yet — the documentation below still describes the
+> original behaviour.
 
 The Symfony Messenger Auto Scaling package provides the ability to dynamically scale the number of workers for a given set of receivers to respond to dynamic workloads.
 
@@ -8,7 +13,7 @@ It's not uncommon for certain types of workloads to fluctuate throughput for len
 
 ## Installation
 
-Install with composer at `krak/symfony-messenger-auto-scale`.
+Install with composer at `codifyo/symfony-messenger-auto-scale`.
 
 If symfony's composer install doesn't automatically register the bundle, you can do so manually:
 
@@ -17,7 +22,7 @@ If symfony's composer install doesn't automatically register the bundle, you can
 
 return [
   //...
-  Krak\SymfonyMessengerAutoScale\MessengerAutoScaleBundle::class => ['all' => true],
+  Codifyo\SymfonyMessengerAutoScale\MessengerAutoScaleBundle::class => ['all' => true],
 ];
 ```
 
@@ -171,10 +176,10 @@ messenger_auto_scale:
 
 ### Defining your own Auto Scale algorithm
 
-If you want to augment or perform your own auto-scaling algorithm, you can implement the AutoScale interface and then update the `Krak\SymfonyMessengerAutoScale\AutoScale` to point to your new auto scale service. The default service is defined like:
+If you want to augment or perform your own auto-scaling algorithm, you can implement the AutoScale interface and then update the `Codifyo\SymfonyMessengerAutoScale\AutoScale` to point to your new auto scale service. The default service is defined like:
 
 ```php
-use Krak\SymfonyMessengerAutoScale\AutoScale;
+use Codifyo\SymfonyMessengerAutoScale\AutoScale;
 
 $autoScale = new AutoScale\MinMaxClipAutoScale(new AutoScale\DebouncingAutoScale(new AutoScale\QueueSizeMessageRateAutoScale()));
 ```
