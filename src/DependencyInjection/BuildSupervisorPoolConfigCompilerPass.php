@@ -3,16 +3,16 @@
 namespace Codifyo\SymfonyMessengerAutoScale\DependencyInjection;
 
 use Codifyo\SymfonyMessengerAutoScale\Internal\Glob;
+use Codifyo\SymfonyMessengerAutoScale\MessengerAutoScaleBundle;
 use Codifyo\SymfonyMessengerAutoScale\PoolConfig;
 use Codifyo\SymfonyMessengerAutoScale\SupervisorPoolConfig;
-use Symfony\Bundle\FrameworkBundle;
-use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
 
 final class BuildSupervisorPoolConfigCompilerPass implements CompilerPassInterface
 {
-    public function process(ContainerBuilder $container) {
+    public function process(ContainerBuilder $container): void {
         $receiverNames = $this->findReceiverNamesSortedByPriorityAndPosition($container);
         $this->registerMappedPoolConfigData($container, $receiverNames);
         $container->setParameter('messenger_auto_scale.receiver_names', $receiverNames);
@@ -26,7 +26,7 @@ final class BuildSupervisorPoolConfigCompilerPass implements CompilerPassInterfa
      * @see BuildSupervisorPoolConfigCompilerPass::createReceiverToPoolMappingFromArray()
      */
     private function registerMappedPoolConfigData(ContainerBuilder $container, array $receiverNames): void {
-        $rawPoolConfig = $container->getParameter('krak.messenger_auto_scale.config.pools');
+        $rawPoolConfig = $container->getParameter(MessengerAutoScaleBundle::CONFIG_PARAMETER);
         $supervisorPoolConfigs = iterator_to_array($this->buildSupervisorPoolConfigs($rawPoolConfig, $receiverNames));
         $container->findDefinition('krak.messenger_auto_scale.supervisor_pool_configs')->addArgument($supervisorPoolConfigs);
         $container->findDefinition('krak.messenger_auto_scale.receiver_to_pool_mapping')->addArgument($supervisorPoolConfigs);
@@ -64,27 +64,39 @@ final class BuildSupervisorPoolConfigCompilerPass implements CompilerPassInterfa
         return [$matched, $unmatched];
     }
 
+    /**
+     * Receivers are read from the services tagged "messenger.receiver" (the transports declared in the framework
+     * configuration, in declaration order, plus any custom receiver), instead of re-processing the framework config.
+     */
     private function findReceiverNamesSortedByPriorityAndPosition(ContainerBuilder $container): array {
-        $frameworkConfig = (new Processor())->processConfiguration(
-            new FrameworkBundle\DependencyInjection\Configuration($container->getParameter('kernel.debug')),
-            $container->getExtensionConfig('framework')
-        );
-        $transports = $frameworkConfig['messenger']['transports'] ?? [];
         $receiverNamesToSort = [];
         $position = 0;
-        foreach ($transports as $transportName => $config) {
-            $receiverNamesToSort[] = [
-                'name' => $transportName,
-                'priority' => $config['options']['priority'] ?? 0,
-                'position' => $position
-            ];
-            $position += 1;
+        foreach ($container->findTaggedServiceIds('messenger.receiver') as $serviceId => $tags) {
+            $options = $this->findTransportOptions($container->getDefinition($serviceId));
+            foreach ($tags as $tag) {
+                $receiverNamesToSort[] = [
+                    'name' => $tag['alias'] ?? $serviceId,
+                    'priority' => (int) ($options['priority'] ?? 0),
+                    'position' => $position,
+                ];
+                $position += 1;
+            }
         }
         usort($receiverNamesToSort, function(array $a, array $b) {
             // sort by priority desc, position asc
             return ($b['priority'] <=> $a['priority']) ?: ($a['position'] <=> $b['position']);
         });
         return array_column($receiverNamesToSort, 'name');
+    }
+
+    /**
+     * Transports declared in the framework configuration are built by the messenger transport factory with
+     * the arguments (dsn, options, serializer).
+     */
+    private function findTransportOptions(Definition $definition): array {
+        $options = $definition->getArguments()[1] ?? null;
+
+        return \is_array($options) ? $options : [];
     }
 
     public static function createSupervisorPoolConfigsFromArray(array $poolConfigs): array {

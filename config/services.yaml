@@ -1,0 +1,96 @@
+# Services of the bundle. Every service is wired explicitly (no autowiring, no autoconfiguration),
+# as recommended for reusable bundles.
+services:
+    # Arrays built from the processed configuration; the compiler pass adds their argument.
+    krak.messenger_auto_scale.supervisor_pool_configs:
+        class: array
+        factory: [Codifyo\SymfonyMessengerAutoScale\DependencyInjection\BuildSupervisorPoolConfigCompilerPass, createSupervisorPoolConfigsFromArray]
+
+    krak.messenger_auto_scale.receiver_to_pool_mapping:
+        class: array
+        factory: [Codifyo\SymfonyMessengerAutoScale\DependencyInjection\BuildSupervisorPoolConfigCompilerPass, createReceiverToPoolMappingFromArray]
+
+    # Auto scale
+    krak.messenger_auto_scale.auto_scale.default:
+        class: Codifyo\SymfonyMessengerAutoScale\AutoScale
+        factory: [Codifyo\SymfonyMessengerAutoScale\Supervisor, defaultAutoScale]
+
+    Codifyo\SymfonyMessengerAutoScale\AutoScale: '@krak.messenger_auto_scale.auto_scale.default'
+
+    # Process manager factory
+    Codifyo\SymfonyMessengerAutoScale\ProcessManager\SymfonyMessengerProcessManagerFactory:
+        arguments:
+            - '%messenger_auto_scale.console_path%'
+
+    Codifyo\SymfonyMessengerAutoScale\ProcessManagerFactory: '@Codifyo\SymfonyMessengerAutoScale\ProcessManager\SymfonyMessengerProcessManagerFactory'
+
+    # Pool control factory
+    Codifyo\SymfonyMessengerAutoScale\PoolControl\InMemoryPoolControlFactory: ~
+
+    Codifyo\SymfonyMessengerAutoScale\PoolControl\CachePoolControlFactory:
+        arguments:
+            - '@messenger_auto_scale.pool_control_cache'
+
+    Codifyo\SymfonyMessengerAutoScale\PoolControlFactory: '@Codifyo\SymfonyMessengerAutoScale\PoolControl\CachePoolControlFactory'
+
+    # Alerts
+    Codifyo\SymfonyMessengerAutoScale\RaiseAlerts\PoolBackedUpRaiseAlerts:
+        arguments:
+            - '@messenger.receiver_locator'
+        tags:
+            - messenger_auto_scale.raise_alerts
+
+    Codifyo\SymfonyMessengerAutoScale\RaiseAlerts\ChainRaiseAlerts:
+        arguments:
+            - !tagged_iterator messenger_auto_scale.raise_alerts
+
+    Codifyo\SymfonyMessengerAutoScale\RaiseAlerts: '@Codifyo\SymfonyMessengerAutoScale\RaiseAlerts\ChainRaiseAlerts'
+
+    # Supervisor
+    Codifyo\SymfonyMessengerAutoScale\Supervisor:
+        arguments:
+            - '@Codifyo\SymfonyMessengerAutoScale\ProcessManagerFactory'
+            - '@Codifyo\SymfonyMessengerAutoScale\PoolControlFactory'
+            - '@messenger.receiver_locator'
+            - '@krak.messenger_auto_scale.supervisor_pool_configs'
+            - '@Codifyo\SymfonyMessengerAutoScale\AutoScale'
+            - '@?logger'
+        tags:
+            - { name: monolog.logger, channel: messenger_auto_scale }
+
+    # Commands
+    Codifyo\SymfonyMessengerAutoScale\Command\ConsumeCommand:
+        arguments:
+            - '@Codifyo\SymfonyMessengerAutoScale\Supervisor'
+        tags:
+            - { name: console.command, command: 'krak:auto-scale:consume' }
+
+    Codifyo\SymfonyMessengerAutoScale\Command\AlertCommand:
+        arguments:
+            - '@Codifyo\SymfonyMessengerAutoScale\RaiseAlerts'
+            - '@event_dispatcher'
+            - '@krak.messenger_auto_scale.supervisor_pool_configs'
+        tags:
+            - { name: console.command, command: 'krak:auto-scale:alert' }
+
+    Codifyo\SymfonyMessengerAutoScale\Command\Pool\PauseCommand:
+        arguments: &pool_command_arguments
+            - '@Codifyo\SymfonyMessengerAutoScale\PoolControlFactory'
+            - '@krak.messenger_auto_scale.supervisor_pool_configs'
+        tags:
+            - { name: console.command, command: 'krak:auto-scale:pool:pause' }
+
+    Codifyo\SymfonyMessengerAutoScale\Command\Pool\RestartCommand:
+        arguments: *pool_command_arguments
+        tags:
+            - { name: console.command, command: 'krak:auto-scale:pool:restart' }
+
+    Codifyo\SymfonyMessengerAutoScale\Command\Pool\ResumeCommand:
+        arguments: *pool_command_arguments
+        tags:
+            - { name: console.command, command: 'krak:auto-scale:pool:resume' }
+
+    Codifyo\SymfonyMessengerAutoScale\Command\Pool\StatusCommand:
+        arguments: *pool_command_arguments
+        tags:
+            - { name: console.command, command: 'krak:auto-scale:pool:status' }

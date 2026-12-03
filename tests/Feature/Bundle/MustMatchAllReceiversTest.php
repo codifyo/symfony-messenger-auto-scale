@@ -2,10 +2,9 @@
 
 namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Bundle;
 
-use Nyholm\BundleTest\BaseBundleTestCase;
-use Symfony\Component\DependencyInjection\ContainerBuilder;
+use PHPUnit\Framework\TestCase;
 
-final class MustMatchAllReceiversTest extends BaseBundleTestCase
+final class MustMatchAllReceiversTest extends TestCase
 {
     use InitsKernel;
 
@@ -13,20 +12,14 @@ final class MustMatchAllReceiversTest extends BaseBundleTestCase
     private $exception;
     private $configs;
 
-
-    protected function setUp(): void {
-        parent::setUp();
-        $this->registerPublicServiceCompilerPass();
-    }
-
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function throws_exception_if_not_all_receivers_are_matched() {
         $this->given_the_config_where_not_all_receivers_are_set_is_available();
         $this->when_the_kernel_is_booted();
         $this->then_the_not_matched_logic_exception_is_thrown();
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function can_disable_must_match_all_receivers_flag() {
         $this->given_the_config_where_not_all_receivers_are_set_flag_is_disabled();
         $this->when_the_kernel_is_booted();
