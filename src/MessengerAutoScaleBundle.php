@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale;
 
+use Codifyo\SymfonyMessengerAutoScale\DependencyInjection\BuildSupervisorPoolConfigCompilerPass;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -17,13 +20,15 @@ class MessengerAutoScaleBundle extends AbstractBundle
 
     protected string $extensionAlias = 'messenger_auto_scale';
 
-    public function build(ContainerBuilder $container): void {
+    public function build(ContainerBuilder $container): void
+    {
         parent::build($container);
-        $container->addCompilerPass(new DependencyInjection\BuildSupervisorPoolConfigCompilerPass());
+        $container->addCompilerPass(new BuildSupervisorPoolConfigCompilerPass());
         $container->registerForAutoconfiguration(RaiseAlerts::class)->addTag(self::TAG_RAISE_ALERTS);
     }
 
-    public function configure(DefinitionConfigurator $definition): void {
+    public function configure(DefinitionConfigurator $definition): void
+    {
         /** @var ArrayNodeDefinition $rootNode */
         $rootNode = $definition->rootNode();
         $rootNode
@@ -64,12 +69,15 @@ class MessengerAutoScaleBundle extends AbstractBundle
             ->end();
     }
 
-    /** @param array<string, mixed> $config */
-    public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void {
+    /**
+     * @param array{console_path: string, must_match_all_receivers: bool, pool_control_cache: string, pools: array<string, array<string, mixed>>} $config
+     */
+    public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
+    {
         $container->import(\dirname(__DIR__).'/config/services.yaml');
 
         $builder->setParameter(self::CONFIG_PARAMETER, $config);
         $builder->setParameter('messenger_auto_scale.console_path', $config['console_path']);
-        $builder->setAlias('messenger_auto_scale.pool_control_cache', (string) $config['pool_control_cache']);
+        $builder->setAlias('messenger_auto_scale.pool_control_cache', $config['pool_control_cache']);
     }
 }

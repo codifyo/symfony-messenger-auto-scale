@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale;
 
 use Psr\Container\ContainerInterface;
@@ -9,21 +11,33 @@ use Symfony\Component\Messenger\Transport\Receiver\ReceiverInterface;
 /** take a collection of receivers and return the total count of pending messages */
 final class AggregatingReceiverMessageCount implements MessageCountAwareInterface
 {
-    private $receivers;
+    /** @var list<ReceiverInterface> */
+    private readonly array $receivers;
 
-    public function __construct(ReceiverInterface ...$receivers) {
-        $this->receivers = $receivers;
+    public function __construct(ReceiverInterface ...$receivers)
+    {
+        $this->receivers = array_values($receivers);
     }
 
-    public static function createFromReceiverIds(array $receiverIds, ContainerInterface $receiversById) {
-        return new self(...array_map(function(string $receverId) use ($receiversById) {
-            return $receiversById->get($receverId);
+    /** @param list<string> $receiverIds */
+    public static function createFromReceiverIds(array $receiverIds, ContainerInterface $receiversById): self
+    {
+        return new self(...array_map(static function (string $receiverId) use ($receiversById): ReceiverInterface {
+            $receiver = $receiversById->get($receiverId);
+            if (!$receiver instanceof ReceiverInterface) {
+                throw new \LogicException(\sprintf('The service "%s" of the receiver locator is not a messenger receiver.', $receiverId));
+            }
+
+            return $receiver;
         }, $receiverIds));
     }
 
-    public function getMessageCount(): int {
-        return array_reduce($this->receivers, function(int $sum, ReceiverInterface $receiver) {
-            return $receiver instanceof MessageCountAwareInterface ? $receiver->getMessageCount() + $sum : $sum;
-        }, 0);
+    public function getMessageCount(): int
+    {
+        return array_reduce(
+            $this->receivers,
+            static fn (int $sum, ReceiverInterface $receiver): int => $receiver instanceof MessageCountAwareInterface ? $receiver->getMessageCount() + $sum : $sum,
+            0,
+        );
     }
 }

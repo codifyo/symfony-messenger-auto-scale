@@ -1,28 +1,27 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale\Event;
 
 final class PoolBackedUpAlert
 {
-    private $poolName;
-    private $thresholdLimit;
-    private $currentNumberOfMessages;
-
-    public function __construct(string $poolName, int $thresholdLimit, int $currentNumberOfMessages) {
-        $this->poolName = $poolName;
-        $this->thresholdLimit = $thresholdLimit;
-        $this->currentNumberOfMessages = $currentNumberOfMessages;
+    public function __construct(private readonly string $poolName, private readonly int $thresholdLimit, private readonly int $currentNumberOfMessages)
+    {
     }
 
-    public function poolName(): string {
+    public function poolName(): string
+    {
         return $this->poolName;
     }
 
-    public function thresholdLimit(): int {
+    public function thresholdLimit(): int
+    {
         return $this->thresholdLimit;
     }
 
-    public function currentNumberOfMessages(): int {
+    public function currentNumberOfMessages(): int
+    {
         return $this->currentNumberOfMessages;
     }
 }

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\Message;
 
 /**
@@ -10,24 +12,28 @@ namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\Message;
  */
 final class HandledMessageLog
 {
-    public static function path(): string {
+    public static function path(): string
+    {
         return sys_get_temp_dir().'/codifyo-messenger-auto-scale-tests/handled-messages.log';
     }
 
-    public static function append(string $line): void {
+    public static function append(string $line): void
+    {
         $path = self::path();
         if (!is_dir(\dirname($path))) {
             @mkdir(\dirname($path), 0777, true);
         }
-        file_put_contents($path, $line."\n", FILE_APPEND | LOCK_EX);
+        file_put_contents($path, $line."\n", \FILE_APPEND | \LOCK_EX);
     }
 
     /** @return list<string> */
-    public static function read(): array {
-        return array_map('trim', @file(self::path()) ?: []);
+    public static function read(): array
+    {
+        return array_map(trim(...), @file(self::path()) ?: []);
     }
 
-    public static function reset(): void {
+    public static function reset(): void
+    {
         @unlink(self::path());
     }
 }

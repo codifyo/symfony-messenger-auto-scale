@@ -1,36 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale;
 
-final class PoolStatus
+enum PoolStatus: string
 {
-    private $value;
-
-    private function __construct(string $value) {
-        $this->value = $value;
-    }
-
-    public static function running(): self {
-        return new self('running');
-    }
-
-    public static function stopped(): self {
-        return new self('stopped');
-    }
-
-    public static function paused(): self {
-        return new self('paused');
-    }
-
-    public static function stopping(): self {
-        return new self('stopping');
-    }
-
-    public function value(): string {
-        return $this->value;
-    }
-
-    public function __toString() {
-        return $this->value();
-    }
+    case Running = 'running';
+    case Stopped = 'stopped';
+    case Paused = 'paused';
+    case Stopping = 'stopping';
 }

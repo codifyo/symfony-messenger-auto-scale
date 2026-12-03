@@ -1,38 +1,47 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale\ProcessManager;
 
 use Codifyo\SymfonyMessengerAutoScale\ProcessManager;
 use Symfony\Component\Process\Process;
 
+/**
+ * @implements ProcessManager<Process>
+ */
 final class SymfonyProcessProcessManager implements ProcessManager
 {
-    private $cmd;
-
-    public function __construct(array $cmd) {
-        $this->cmd = $cmd;
+    /** @param list<string> $cmd */
+    public function __construct(private readonly array $cmd)
+    {
     }
 
-    public function createProcess() {
+    public function createProcess(): Process
+    {
         $proc = new Process($this->cmd);
         $proc->setTimeout(null)
             ->disableOutput()
             ->start();
+
         return $proc;
     }
 
-    public function killProcess($processRef) {
-        /** @var Process $processRef */
+    /** @param Process $processRef */
+    public function killProcess(mixed $processRef): void
+    {
         $processRef->stop();
     }
 
-    public function isProcessRunning($processRef): bool {
-        /** @var Process $processRef */
+    /** @param Process $processRef */
+    public function isProcessRunning(mixed $processRef): bool
+    {
         return $processRef->isRunning();
     }
 
-    public function getPid($processRef): ?int {
-        /** @var Process $processRef */
+    /** @param Process $processRef */
+    public function getPid(mixed $processRef): ?int
+    {
         return $processRef->getPid();
     }
 }

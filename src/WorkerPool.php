@@ -1,56 +1,50 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale;
 
 use Codifyo\SymfonyMessengerAutoScale\AutoScale\AutoScaleRequest;
 use Codifyo\SymfonyMessengerAutoScale\PoolControl\WorkerPoolControl;
 use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
-use Symfony\Component\Messenger\Transport\Receiver\ReceiverInterface;
 
 /**
  * Represents a collection of worker processes that are scaled/managed
  * according to the pool config and the size of the combined queue for all the receivers.
+ *
+ * @template TProcess of mixed process reference of the process manager
  */
 final class WorkerPool
 {
-    const DEFAULT_HEARTBEAT_INTERVAL = 60;
+    public const DEFAULT_HEARTBEAT_INTERVAL = 60;
 
-    private $name;
-    private $getMessageCount;
-    private $poolControl;
-    private $processManager;
-    private $autoScale;
-    private $logger;
-    private $poolConfig;
-    private $procs;
-    private $autoScaleState;
-    private $timeSinceLastHeartBeat = 0;
+    /** @var list<TProcess> */
+    private array $procs = [];
 
+    /** @var array<string, mixed>|null */
+    private ?array $autoScaleState = null;
+    private int $timeSinceLastHeartBeat = 0;
+
+    /** @param ProcessManager<TProcess> $processManager */
     public function __construct(
-        string $name,
-        MessageCountAwareInterface $getMessageCount,
-        WorkerPoolControl $poolControl,
-        ProcessManager $processManager,
-        AutoScale $autoScale,
-        EventLogger $logger,
-        PoolConfig $poolConfig
+        private readonly string $name,
+        private readonly MessageCountAwareInterface $getMessageCount,
+        private readonly WorkerPoolControl $poolControl,
+        private readonly ProcessManager $processManager,
+        private readonly AutoScale $autoScale,
+        private readonly EventLogger $logger,
+        private readonly PoolConfig $poolConfig,
     ) {
-        $this->name = $name;
-        $this->getMessageCount = $getMessageCount;
-        $this->poolControl = $poolControl;
-        $this->processManager = $processManager;
-        $this->autoScale = $autoScale;
-        $this->logger = $logger;
-        $this->poolConfig = $poolConfig;
-        $this->procs = [];
     }
 
-    public function manage(?int $timeSinceLastCallInSeconds): void {
+    public function manage(?int $timeSinceLastCallInSeconds): void
+    {
         $poolConfig = $this->poolControl->getPoolConfig() ?: $this->poolConfig;
         $sizeOfQueues = $this->getMessageCount->getMessageCount();
 
         if ($this->poolControl->shouldStop()) {
             $this->stop();
+
             return;
         }
 
@@ -62,39 +56,42 @@ final class WorkerPool
         $this->autoScaleState = $resp->state();
     }
 
-    public function stop(): void {
-        if ($this->poolControl->getStatus() == PoolStatus::stopped() && $this->numProcs() == 0) {
+    public function stop(): void
+    {
+        if (PoolStatus::Stopped === $this->poolControl->getStatus() && 0 === $this->numProcs()) {
             return;
         }
 
         $this->logEvent('Stopping Pool', 'stopping');
-        $this->poolControl->updateStatus(PoolStatus::stopping());
+        $this->poolControl->updateStatus(PoolStatus::Stopping);
 
         $this->scaleTo(0);
 
         $this->logger->logEvent('Pool stopped', 'stopped');
-        $this->poolControl->updateStatus(PoolStatus::stopped());
+        $this->poolControl->updateStatus(PoolStatus::Stopped);
     }
 
-    private function beatHeart(PoolConfig $poolConfig, int $sizeOfQueues, ?int $timeSinceLastCallInSeconds): void {
-        $heartBeatInterval = $poolConfig->attributes()['heartbeat_interval'] ?? self::DEFAULT_HEARTBEAT_INTERVAL;
+    private function beatHeart(PoolConfig $poolConfig, int $sizeOfQueues, ?int $timeSinceLastCallInSeconds): void
+    {
+        $heartBeatInterval = $poolConfig->heartbeatInterval() ?? self::DEFAULT_HEARTBEAT_INTERVAL;
         $this->timeSinceLastHeartBeat += $timeSinceLastCallInSeconds ?: 0;
 
         if ($this->timeSinceLastHeartBeat >= $heartBeatInterval) {
             $this->timeSinceLastHeartBeat = 0;
         }
 
-        if ($this->timeSinceLastHeartBeat !== 0) {
+        if (0 !== $this->timeSinceLastHeartBeat) {
             return;
         }
 
         $this->poolControl->scaleWorkers($this->numProcs());
-        $this->poolControl->updateStatus(PoolStatus::running(), $sizeOfQueues);
+        $this->poolControl->updateStatus(PoolStatus::Running, $sizeOfQueues);
         $this->logEvent('Running', 'running', ['sizeOfQueues' => $sizeOfQueues]);
     }
 
     /** Scales up or down to the expected num procs */
-    private function scaleTo(int $expectedNumProcs): void {
+    private function scaleTo(int $expectedNumProcs): void
+    {
         while ($expectedNumProcs > $this->numProcs()) {
             $this->scaleUp();
         }
@@ -103,46 +100,57 @@ final class WorkerPool
         }
     }
 
-    private function scaleDown() {
-        $procRef = array_pop($this->procs);
+    private function scaleDown(): void
+    {
+        if ([] === $this->procs) {
+            return;
+        }
+
+        $procRef = $this->procs[\count($this->procs) - 1];
+        array_pop($this->procs);
         $this->processManager->killProcess($procRef);
-        $this->logEvent("Scaling down worker pool", 'scale', ['direction' => 'down']);
+        $this->logEvent('Scaling down worker pool', 'scale', ['direction' => 'down']);
         $this->poolControl->scaleWorkers($this->numProcs());
     }
 
-    private function scaleUp() {
+    private function scaleUp(): void
+    {
         $proc = $this->processManager->createProcess();
         $this->procs[] = $proc;
-        $this->logEvent("Scaling up worker pool", 'scale', ['direction' => 'up']);
+        $this->logEvent('Scaling up worker pool', 'scale', ['direction' => 'up']);
         $this->poolControl->scaleWorkers($this->numProcs());
     }
 
-    private function logEvent(string $message, string $event, array $context = []): void {
+    /** @param array<string, mixed> $context */
+    private function logEvent(string $message, string $event, array $context = []): void
+    {
         $this->logger->logEvent($message, 'pool_'.$event, array_merge([
             'num_procs' => $this->numProcs(),
             'pool' => $this->name,
         ], $context));
     }
 
-    private function numProcs(): int {
-        return count($this->procs);
+    private function numProcs(): int
+    {
+        return \count($this->procs);
     }
 
     /** if any of our procs got killed for some reason, we'll need to start up a replacement proc */
-    private function refreshDeadProcs() {
-        $this->procs = \iterator_to_array((function(array $procs) {
-            foreach ($procs as $proc) {
-                if ($this->processManager->isProcessRunning($proc)) {
-                    yield $proc;
-                    continue;
-                }
-
-                $this->logEvent('Restarting Process', 'restart_proc', [
-                    'pid' => $this->processManager->getPid($proc),
-                ]);
-                $this->processManager->killProcess($proc);
-                yield $this->processManager->createProcess();
+    private function refreshDeadProcs(): void
+    {
+        $procs = [];
+        foreach ($this->procs as $proc) {
+            if ($this->processManager->isProcessRunning($proc)) {
+                $procs[] = $proc;
+                continue;
             }
-        })($this->procs));
+
+            $this->logEvent('Restarting Process', 'restart_proc', [
+                'pid' => $this->processManager->getPid($proc),
+            ]);
+            $this->processManager->killProcess($proc);
+            $procs[] = $this->processManager->createProcess();
+        }
+        $this->procs = $procs;
     }
 }

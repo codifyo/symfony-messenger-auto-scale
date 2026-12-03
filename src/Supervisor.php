@@ -1,40 +1,50 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale;
 
-use Psr\Log\{LoggerInterface, NullLogger};
+use Codifyo\SymfonyMessengerAutoScale\AutoScale\DebouncingAutoScale;
+use Codifyo\SymfonyMessengerAutoScale\AutoScale\MinMaxClipAutoScale;
+use Codifyo\SymfonyMessengerAutoScale\AutoScale\QueueSizeMessageRateAutoScale;
 use Psr\Container\ContainerInterface;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 
 /**
  * Entrypoint for managing worker pools.
  */
 final class Supervisor
 {
-    const SLEEP_TIME = 1;
+    public const SLEEP_TIME = 1;
 
-    private $processManagerFactory;
-    private $poolControlFactory;
-    private $receiversById;
-    private $supervisorPoolConfigs;
-    private $autoScale;
-    private $logger;
-    private $shouldShutdown = false;
+    /** @var list<SupervisorPoolConfig> */
+    private readonly array $supervisorPoolConfigs;
+    private readonly AutoScale $autoScale;
+    private readonly EventLogger $logger;
+    private bool $shouldShutdown = false;
 
-    /** @param SupervisorPoolConfig[] $supervisorPoolConfigs */
-    public function __construct(ProcessManagerFactory $processManagerFactory, PoolControlFactory $poolControlFactory, ContainerInterface $receiversById, array $supervisorPoolConfigs, ?AutoScale $autoScale = null, ?LoggerInterface $logger = null) {
-        $this->processManagerFactory = $processManagerFactory;
-        $this->poolControlFactory = $poolControlFactory;
-        $this->receiversById = $receiversById;
+    /** @param list<SupervisorPoolConfig> $supervisorPoolConfigs */
+    public function __construct(
+        private readonly ProcessManagerFactory $processManagerFactory,
+        private readonly PoolControlFactory $poolControlFactory,
+        private readonly ContainerInterface $receiversById,
+        array $supervisorPoolConfigs,
+        ?AutoScale $autoScale = null,
+        ?LoggerInterface $logger = null,
+    ) {
         $this->supervisorPoolConfigs = $this->assertUniquePoolNames($supervisorPoolConfigs);
-        $this->autoScale = $autoScale ?: self::defaultAutoScale();
-        $this->logger = new EventLogger($logger ?: new NullLogger());
+        $this->autoScale = $autoScale ?? self::defaultAutoScale();
+        $this->logger = new EventLogger($logger ?? new NullLogger());
     }
 
-    public static function defaultAutoScale(): AutoScale {
-        return new AutoScale\MinMaxClipAutoScale(new AutoScale\DebouncingAutoScale(new AutoScale\QueueSizeMessageRateAutoScale()));
+    public static function defaultAutoScale(): AutoScale
+    {
+        return new MinMaxClipAutoScale(new DebouncingAutoScale(new QueueSizeMessageRateAutoScale()));
     }
 
-    public function run(): void {
+    public function run(): void
+    {
         $this->registerPcntlSignalHandlers();
 
         $workerPools = $this->createWorkersFromPoolConfigs($this->supervisorPoolConfigs);
@@ -53,40 +63,44 @@ final class Supervisor
     }
 
     /**
-     * @param SupervisorPoolConfig[] $supervisorPoolConfigs
-     * @return SupervisorPoolConfig[]
+     * @param list<SupervisorPoolConfig> $supervisorPoolConfigs
+     *
+     * @return list<SupervisorPoolConfig>
      */
-    private function assertUniquePoolNames(array $supervisorPoolConfigs): array {
-        $poolNames = array_map(function(SupervisorPoolConfig $config) {
-            return $config->name();
-        }, $supervisorPoolConfigs);
+    private function assertUniquePoolNames(array $supervisorPoolConfigs): array
+    {
+        $poolNames = array_map(static fn (SupervisorPoolConfig $config): string => $config->name(), $supervisorPoolConfigs);
 
-        if (\count($poolNames) === count(\array_unique($poolNames))) {
+        if (\count($poolNames) === \count(array_unique($poolNames))) {
             return $supervisorPoolConfigs;
         }
 
         throw new \RuntimeException('The pool names must be unique across all pool configurations.');
     }
 
-    /** @return WorkerPool[] */
-    private function createWorkersFromPoolConfigs(array $supervisorPoolConfigs): array {
-        return array_map(function(SupervisorPoolConfig $config) {
-            return new WorkerPool(
-                $config->name(),
-                AggregatingReceiverMessageCount::createFromReceiverIds($config->receiverIds(), $this->receiversById),
-                $this->poolControlFactory->createForWorker($config->name()),
-                $this->processManagerFactory->createFromSupervisorPoolConfig($config),
-                $this->autoScale,
-                $this->logger,
-                $config->poolConfig()
-            );
-        }, $supervisorPoolConfigs);
+    /**
+     * @param list<SupervisorPoolConfig> $supervisorPoolConfigs
+     *
+     * @return list<WorkerPool<mixed>>
+     */
+    private function createWorkersFromPoolConfigs(array $supervisorPoolConfigs): array
+    {
+        return array_map(fn (SupervisorPoolConfig $config): WorkerPool => new WorkerPool(
+            $config->name(),
+            AggregatingReceiverMessageCount::createFromReceiverIds($config->receiverIds(), $this->receiversById),
+            $this->poolControlFactory->createForWorker($config->name()),
+            $this->processManagerFactory->createFromSupervisorPoolConfig($config),
+            $this->autoScale,
+            $this->logger,
+            $config->poolConfig()
+        ), $supervisorPoolConfigs);
     }
 
-    private function registerPcntlSignalHandlers(): void {
+    private function registerPcntlSignalHandlers(): void
+    {
         pcntl_async_signals(true);
-        foreach ([SIGTERM, SIGINT] as $signal) {
-            pcntl_signal($signal, function() {
+        foreach ([\SIGTERM, \SIGINT] as $signal) {
+            pcntl_signal($signal, function (): void {
                 $this->shouldShutdown = true;
             });
         }

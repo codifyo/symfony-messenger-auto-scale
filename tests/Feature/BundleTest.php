@@ -1,12 +1,18 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature;
 
 use Codifyo\SymfonyMessengerAutoScale\AggregatingReceiverMessageCount;
 use Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Bundle\InitsKernel;
+use Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\Message\CatalogMessage;
 use Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\Message\HandledMessageLog;
+use Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\Message\SalesMessage;
 use Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\RequiresSupervisorPoolConfigs;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Process\Process;
 
@@ -14,28 +20,30 @@ final class BundleTest extends TestCase
 {
     use InitsKernel;
 
-    /** @var RequiresSupervisorPoolConfigs */
-    private $requiresPoolConfigs;
-    private $proc;
+    private RequiresSupervisorPoolConfigs $requiresPoolConfigs;
+    private ?Process $proc = null;
 
-    protected function tearDown(): void {
+    protected function tearDown(): void
+    {
         if ($this->proc) {
             $this->proc->stop();
         }
     }
 
-    #[\PHPUnit\Framework\Attributes\Test]
-    public function supervisor_pool_config_is_built_from_sf_configuration() {
+    #[Test]
+    public function supervisor_pool_config_is_built_from_sf_configuration(): void
+    {
         $this->given_the_kernel_is_booted_with_config($this->messengerAndAutoScaleConfig());
         $this->when_the_requires_supervisor_pool_configs_is_created();
         $this->then_the_supervisor_pool_configs_match([
             'sales' => ['sales', 'sales_order'],
-            'default' => ['catalog']
+            'default' => ['catalog'],
         ]);
     }
 
-    #[\PHPUnit\Framework\Attributes\Test]
-    public function supervisor_pool_config_receiver_ids_are_sorted_off_of_transport_priority_option() {
+    #[Test]
+    public function supervisor_pool_config_receiver_ids_are_sorted_off_of_transport_priority_option(): void
+    {
         $this->given_the_kernel_is_booted_with_config($this->messengerAndAutoScaleConfigWithPriority());
         $this->when_the_requires_supervisor_pool_configs_is_created();
         $this->then_the_supervisor_pool_configs_match([
@@ -43,8 +51,9 @@ final class BundleTest extends TestCase
         ]);
     }
 
-    #[\PHPUnit\Framework\Attributes\Test]
-    public function receiver_to_pool_mapping_is_built_from_auto_scale_config() {
+    #[Test]
+    public function receiver_to_pool_mapping_is_built_from_auto_scale_config(): void
+    {
         $this->given_the_kernel_is_booted_with_config($this->messengerAndAutoScaleConfig());
         $this->when_the_requires_supervisor_pool_configs_is_created();
         $this->then_the_receiver_to_pools_mapping_matches([
@@ -54,8 +63,9 @@ final class BundleTest extends TestCase
         ]);
     }
 
-    #[\PHPUnit\Framework\Attributes\Test]
-    public function consuming_messages_with_a_running_supervisor() {
+    #[Test]
+    public function consuming_messages_with_a_running_supervisor(): void
+    {
         $this->given_the_message_info_file_is_reset();
         $this->given_redis_is_empty();
         $this->given_the_kernel_is_booted_with_config($this->messengerAndAutoScaleConfig());
@@ -64,75 +74,85 @@ final class BundleTest extends TestCase
         $this->then_the_message_info_file_matches_the_messages_sent();
     }
 
-    public function alerts_system() {
+    public function alerts_system(): void
+    {
         // setup a queue that's overflowing
         // run the queue command
     }
 
-    private function given_the_message_info_file_is_reset() {
+    private function given_the_message_info_file_is_reset(): void
+    {
         HandledMessageLog::reset();
     }
 
     /** Messages left by a previous run would be consumed again and break the assertions. */
-    private function given_redis_is_empty(): void {
+    private function given_redis_is_empty(): void
+    {
         $redis = new \Redis();
         $redis->connect(getenv('REDIS_HOST') ?: 'localhost');
         $redis->flushAll();
     }
 
-    private function given_the_kernel_is_booted_with_config(array $configFiles) {
+    /** @param list<string> $configFiles */
+    private function given_the_kernel_is_booted_with_config(array $configFiles): void
+    {
         $this->given_the_kernel_is_booted_with_config_resources($configFiles);
     }
 
-    private function messengerAndAutoScaleConfig(): array {
+    /** @return list<string> */
+    private function messengerAndAutoScaleConfig(): array
+    {
         return [
-            __DIR__ . '/Fixtures/messenger-config.yaml',
-            __DIR__ . '/Fixtures/auto-scale-config.yaml',
+            __DIR__.'/Fixtures/messenger-config.yaml',
+            __DIR__.'/Fixtures/auto-scale-config.yaml',
         ];
     }
 
-    private function messengerAndAutoScaleConfigWithPriority(): array {
+    /** @return list<string> */
+    private function messengerAndAutoScaleConfigWithPriority(): array
+    {
         return [
-            __DIR__ . '/Fixtures/messenger-config-with-priority.yaml',
-            __DIR__ . '/Fixtures/auto-scale-config-with-priority.yaml',
+            __DIR__.'/Fixtures/messenger-config-with-priority.yaml',
+            __DIR__.'/Fixtures/auto-scale-config-with-priority.yaml',
         ];
     }
 
-    private function given_the_supervisor_is_started() {
-        $this->proc = new Process([__DIR__ . '/Fixtures/console', 'krak:auto-scale:consume']);
+    private function given_the_supervisor_is_started(): void
+    {
+        $this->proc = new Process([__DIR__.'/Fixtures/console', 'krak:auto-scale:consume']);
         $this->proc
             ->setTimeout(null)
             ->disableOutput()
             ->start();
     }
 
-    private function waitUntil(callable $fn, int $usleepDuration = 10000) {
+    private function waitUntil(callable $fn, int $usleepDuration = 10000): bool
+    {
         $i = 0;
         while ($i < 1000) {
             if ($fn()) {
                 return true;
             }
             usleep($usleepDuration);
-            $i += 1;
+            ++$i;
         }
 
         return false;
     }
 
-    private function when_the_requires_supervisor_pool_configs_is_created(): void {
-        $this->requiresPoolConfigs = $this->getContainer()->get(RequiresSupervisorPoolConfigs::class);
+    private function when_the_requires_supervisor_pool_configs_is_created(): void
+    {
+        $this->requiresPoolConfigs = $this->requiresSupervisorPoolConfigs();
     }
 
-    private function when_the_messages_are_dispatched() {
-        /** @var MessageBusInterface $bus */
-        $bus = $this->getContainer()->get(MessageBusInterface::class);
-        $bus->dispatch(new Fixtures\Message\CatalogMessage(1));
-        $bus->dispatch(new Fixtures\Message\SalesMessage(2));
+    private function when_the_messages_are_dispatched(): void
+    {
+        $bus = $this->getService(MessageBusInterface::class, MessageBusInterface::class);
+        $bus->dispatch(new CatalogMessage(1));
+        $bus->dispatch(new SalesMessage(2));
 
-        foreach ($this->getMessageCountPools() as [$poolName, $getMessageCount]) {
-            $res = $this->waitUntil(function() use ($getMessageCount) {
-                return $getMessageCount->getMessageCount() === 0;
-            });
+        foreach ($this->getMessageCountPools() as $getMessageCount) {
+            $res = $this->waitUntil(static fn (): bool => 0 === $getMessageCount->getMessageCount());
 
             if (!$res) {
                 throw new \RuntimeException('Messages never consumed...');
@@ -140,7 +160,9 @@ final class BundleTest extends TestCase
         }
     }
 
-    private function then_the_supervisor_pool_configs_match(array $expectedPoolNameToReceiverIds) {
+    /** @param array<string, list<string>> $expectedPoolNameToReceiverIds */
+    private function then_the_supervisor_pool_configs_match(array $expectedPoolNameToReceiverIds): void
+    {
         $poolNameToReceiverIds = [];
         foreach ($this->requiresPoolConfigs->poolConfigs as $poolConfig) {
             $poolNameToReceiverIds[$poolConfig->name()] = $poolConfig->receiverIds();
@@ -148,28 +170,32 @@ final class BundleTest extends TestCase
         $this->assertEquals($expectedPoolNameToReceiverIds, $poolNameToReceiverIds);
     }
 
-    private function getMessageCountPools(): iterable {
+    /** @return iterable<string, AggregatingReceiverMessageCount> message counts by pool name */
+    private function getMessageCountPools(): iterable
+    {
         foreach ($this->requiresSupervisorPoolConfigs()->poolConfigs as $poolConfig) {
-            yield [$poolConfig->name(), AggregatingReceiverMessageCount::createFromReceiverIds(
+            yield $poolConfig->name() => AggregatingReceiverMessageCount::createFromReceiverIds(
                 $poolConfig->receiverIds(),
-                $this->getContainer()->get('messenger.receiver_locator')
-            )];
+                $this->getService('messenger.receiver_locator', ContainerInterface::class)
+            );
         }
     }
 
-    private function then_the_receiver_to_pools_mapping_matches(array $mapping) {
+    /** @param array<string, string> $mapping */
+    private function then_the_receiver_to_pools_mapping_matches(array $mapping): void
+    {
         $this->assertEquals($mapping, $this->requiresPoolConfigs->receiverToPoolMapping);
     }
 
-    private function requiresSupervisorPoolConfigs(): RequiresSupervisorPoolConfigs {
-        return $this->getContainer()->get(RequiresSupervisorPoolConfigs::class);
+    private function requiresSupervisorPoolConfigs(): RequiresSupervisorPoolConfigs
+    {
+        return $this->getService(RequiresSupervisorPoolConfigs::class, RequiresSupervisorPoolConfigs::class);
     }
 
-    private function then_the_message_info_file_matches_the_messages_sent() {
+    private function then_the_message_info_file_matches_the_messages_sent(): void
+    {
         // An empty queue only means the messages were fetched by the workers: wait for the handlers to finish.
-        $this->waitUntil(function() {
-            return \count(HandledMessageLog::read()) >= 5;
-        });
+        $this->waitUntil(static fn (): bool => \count(HandledMessageLog::read()) >= 5);
         $res = HandledMessageLog::read();
         sort($res);
         $this->assertEquals([

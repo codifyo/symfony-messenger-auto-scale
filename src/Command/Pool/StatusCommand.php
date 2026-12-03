@@ -1,17 +1,19 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale\Command\Pool;
 
 use Codifyo\SymfonyMessengerAutoScale\PoolConfig;
 use Symfony\Component\Console\Helper\Table;
-use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
 final class StatusCommand extends PoolCommand
 {
-    protected function configure(): void {
+    protected function configure(): void
+    {
         $this->setName('krak:auto-scale:pool:status')
             ->setDescription('Show the status of the selected pool (or all if no pool name is given).')
             ->addPoolArgument('The names of the pools to display the status')
@@ -19,39 +21,39 @@ final class StatusCommand extends PoolCommand
             ->addOption('poll-interval', 'i', InputOption::VALUE_REQUIRED, 'The interval to poll at, defaults to 5 seconds', 5);
     }
 
-    protected function execute(InputInterface $input, OutputInterface $output): int {
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
         $poolNames = $this->getPoolNames($input);
         $shouldPoll = $input->getOption('poll');
         $pollInterval = $input->getOption('poll-interval');
+        $pollInterval = is_numeric($pollInterval) ? max(1, (int) $pollInterval) : 5;
 
         if (!$shouldPoll) {
             $this->printPools($output, $poolNames);
+
             return 0;
         }
 
-        while (true) {
+        while (true) { // @phpstan-ignore while.alwaysTrue (polls until the command is interrupted)
             $this->printPools($output, $poolNames);
             sleep($pollInterval);
         }
-
-        return 0;
     }
 
-    private function printPools(OutputInterface $output, array $poolNames) {
+    /** @param list<string> $poolNames */
+    private function printPools(OutputInterface $output, array $poolNames): void
+    {
         $table = new Table($output);
         $table->setHeaders(['Pool', 'Size of Queues', 'Num Workers', 'Status', 'Should Stop', 'Config']);
         foreach ($poolNames as $poolName) {
             $poolControl = $this->poolControlFactory->createForActor($poolName);
-            $table->addRow([$poolName, $poolControl->getSizeOfQueues(), $poolControl->getNumWorkers(), (string) $poolControl->getStatus(), $poolControl->shouldStop(), $this->encodePoolConfig($poolControl->getPoolConfig())]);
+            $table->addRow([$poolName, $poolControl->getSizeOfQueues(), $poolControl->getNumWorkers(), $poolControl->getStatus()->value, $poolControl->shouldStop(), $this->encodePoolConfig($poolControl->getPoolConfig())]);
         }
         $table->render();
     }
 
-    private function encodePoolConfig(?PoolConfig $poolConfig): string {
-        if (\function_exists('json_encode')) {
-            return \json_encode($poolConfig);
-        }
-
-        return print_r($poolConfig->jsonSerialize(), true);
+    private function encodePoolConfig(?PoolConfig $poolConfig): string
+    {
+        return json_encode($poolConfig, \JSON_THROW_ON_ERROR);
     }
 }

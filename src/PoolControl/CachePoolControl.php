@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale\PoolControl;
 
 use Codifyo\SymfonyMessengerAutoScale\PoolConfig;
@@ -14,78 +16,91 @@ final class CachePoolControl implements ActorPoolControl, WorkerPoolControl
 {
     private const KEY_PREFIX = 'messenger_auto_scale_consumer_control_';
 
-    private CacheItemPoolInterface $cache;
-    private string $keyScope;
-
-    public function __construct(CacheItemPoolInterface $cache, string $keyScope) {
-        $this->cache = $cache;
-        $this->keyScope = $keyScope;
+    public function __construct(private readonly CacheItemPoolInterface $cache, private readonly string $keyScope)
+    {
     }
 
-    public function getStatus(): PoolStatus {
-        return $this->get('status', PoolStatus::stopped());
+    public function getStatus(): PoolStatus
+    {
+        $status = $this->get('status');
+
+        return $status instanceof PoolStatus ? $status : PoolStatus::Stopped;
     }
 
-    public function getNumWorkers(): int {
-        return $this->get('num_workers', 0);
+    public function getNumWorkers(): int
+    {
+        $numWorkers = $this->get('num_workers');
+
+        return \is_int($numWorkers) ? $numWorkers : 0;
     }
 
-    public function getSizeOfQueues(): ?int {
-        return $this->get('size_of_queues', null);
+    public function getSizeOfQueues(): ?int
+    {
+        $sizeOfQueues = $this->get('size_of_queues');
+
+        return \is_int($sizeOfQueues) ? $sizeOfQueues : null;
     }
 
-    public function getPoolConfig(): ?PoolConfig {
-        return $this->get('pool_config', null);
+    public function getPoolConfig(): ?PoolConfig
+    {
+        $poolConfig = $this->get('pool_config');
+
+        return $poolConfig instanceof PoolConfig ? $poolConfig : null;
     }
 
-    public function shouldStop(): bool {
-        return $this->get('should_stop', false) || $this->get('should_pause', false);
+    public function shouldStop(): bool
+    {
+        return true === $this->get('should_stop') || true === $this->get('should_pause');
     }
 
-    public function scaleWorkers(int $numWorkers): void {
+    public function scaleWorkers(int $numWorkers): void
+    {
         $this->set('num_workers', $numWorkers);
     }
 
-    public function updatePoolConfig(?PoolConfig $poolConfig): void {
+    public function updatePoolConfig(?PoolConfig $poolConfig): void
+    {
         $this->set('pool_config', $poolConfig);
     }
 
-    public function restart(): void {
+    public function restart(): void
+    {
         $this->set('should_stop', true);
     }
 
-    public function pause(): void {
+    public function pause(): void
+    {
         $this->set('should_pause', true);
     }
 
-    public function resume(): void {
+    public function resume(): void
+    {
         $this->set('should_pause', false);
     }
 
-    public function updateStatus(PoolStatus $poolStatus, ?int $sizeOfQueues = null): void {
+    public function updateStatus(PoolStatus $poolStatus, ?int $sizeOfQueues = null): void
+    {
         $this->set('status', $poolStatus, false);
         $this->set('should_stop', false, false);
         $this->set('size_of_queues', $sizeOfQueues, false);
         $this->cache->commit();
     }
 
-    private function key(string $key): string {
+    private function key(string $key): string
+    {
         return self::KEY_PREFIX.$this->keyScope.'_'.$key;
     }
 
-    /**
-     * @template T
-     * @param T $default
-     * @return T
-     */
-    private function get(string $key, $default) {
+    /** @return mixed the cached value, null when missing (the getters validate its type) */
+    private function get(string $key): mixed
+    {
         $item = $this->cache->getItem($this->key($key));
 
-        return $item->isHit() ? $item->get() : $default;
+        return $item->isHit() ? $item->get() : null;
     }
 
-    /** @param mixed $value */
-    private function set(string $key, $value, bool $commit = true): void {
+    private function set(string $key, int|PoolConfig|bool|PoolStatus|null $value, bool $commit = true): void
+    {
         $item = $this->cache->getItem($this->key($key))->set($value);
 
         if ($commit) {

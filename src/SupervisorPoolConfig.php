@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale;
 
 /**
@@ -10,26 +12,27 @@ namespace Codifyo\SymfonyMessengerAutoScale;
  */
 final class SupervisorPoolConfig
 {
-    private $name;
-    private $poolConfig;
-    private $receiverIds;
-
-    public function __construct(string $name, PoolConfig $poolConfig, array $receiverIds) {
-        $this->name = $name;
-        $this->poolConfig = $poolConfig;
-        $this->receiverIds = $receiverIds;
+    /** @param list<string> $receiverIds */
+    public function __construct(
+        private readonly string $name,
+        private readonly PoolConfig $poolConfig,
+        private readonly array $receiverIds,
+    ) {
     }
 
-    public function name(): string {
+    public function name(): string
+    {
         return $this->name;
     }
 
-    public function poolConfig(): PoolConfig {
+    public function poolConfig(): PoolConfig
+    {
         return $this->poolConfig;
     }
 
-    /** @rerturn string[] */
-    public function receiverIds(): array {
+    /** @return list<string> */
+    public function receiverIds(): array
+    {
         return $this->receiverIds;
     }
 }

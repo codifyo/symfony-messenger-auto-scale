@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale\Command;
 
 use Codifyo\SymfonyMessengerAutoScale\Supervisor;
@@ -9,21 +11,22 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 final class ConsumeCommand extends Command
 {
-    private $supervisor;
-
-    public function __construct(Supervisor $supervisor) {
+    public function __construct(private readonly Supervisor $supervisor)
+    {
         parent::__construct();
-        $this->supervisor = $supervisor;
     }
 
-    protected function configure(): void {
+    protected function configure(): void
+    {
         $this->setName('krak:auto-scale:consume')
             ->setDescription('Start the supervisor to manage the worker consumers.');
     }
 
-    protected function execute(InputInterface $input, OutputInterface $output): int {
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
         $output->writeln('<info>Starting Supervisor.</info>');
         $this->supervisor->run();
+
         return 0;
     }
 }

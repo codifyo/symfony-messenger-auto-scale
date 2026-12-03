@@ -1,31 +1,36 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature;
 
+use Codifyo\SymfonyMessengerAutoScale\AutoScale;
 use Codifyo\SymfonyMessengerAutoScale\AutoScale\DebouncingAutoScale;
 use Codifyo\SymfonyMessengerAutoScale\AutoScale\QueueSizeMessageRateAutoScale;
 use Codifyo\SymfonyMessengerAutoScale\EventLogger;
 use Codifyo\SymfonyMessengerAutoScale\PoolConfig;
 use Codifyo\SymfonyMessengerAutoScale\PoolControl\InMemoryPoolControl;
 use Codifyo\SymfonyMessengerAutoScale\PoolStatus;
-use Codifyo\SymfonyMessengerAutoScale\ProcessManager\MockProcessManager;
-use Codifyo\SymfonyMessengerAutoScale\WorkerPool;
-use PHPUnit\Framework\TestCase;
+use Codifyo\SymfonyMessengerAutoScale\Tests\Feature\ProcessManager\MockProcessManager;
 use Codifyo\SymfonyMessengerAutoScale\Tests\TestLogger;
-use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
+use Codifyo\SymfonyMessengerAutoScale\WorkerPool;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
 
 final class WorkerPoolTest extends TestCase
 {
-    private $getMessageCount;
-    private $procManager;
-    private $testLogger;
-    private $logger;
-    private $autoScale;
-    private $poolControl;
-    /** @var WorkerPool */
-    private $workerPool;
+    private StaticGetMessageCount $getMessageCount;
+    private MockProcessManager $procManager;
+    private TestLogger $testLogger;
+    private EventLogger $logger;
+    private AutoScale $autoScale;
+    private InMemoryPoolControl $poolControl;
+    /** @var WorkerPool<int> */
+    private WorkerPool $workerPool;
 
-    protected function setUp(): void {
+    protected function setUp(): void
+    {
         $this->getMessageCount = new StaticGetMessageCount();
         $this->procManager = new MockProcessManager();
         $this->testLogger = new TestLogger();
@@ -33,67 +38,75 @@ final class WorkerPoolTest extends TestCase
         $this->poolControl = new InMemoryPoolControl();
     }
 
-    #[\PHPUnit\Framework\Attributes\Test]
-    public function can_start_a_worker_pool() {
+    #[Test]
+    public function can_start_a_worker_pool(): void
+    {
         $this->given_the_unprocessed_message_count_is(5);
         $this->given_there_is_a_queue_size_auto_scale();
         $this->given_the_worker_pool_is_created();
         $this->when_the_worker_pool_is_managed();
         $this->then_the_total_running_procs_is(5);
-        $this->then_the_pool_control_status_is(PoolStatus::running());
+        $this->then_the_pool_control_status_is(PoolStatus::Running);
     }
 
-    #[\PHPUnit\Framework\Attributes\Test]
-    public function restarting_a_worker_pool_stops_on_first_manage() {
+    #[Test]
+    public function restarting_a_worker_pool_stops_on_first_manage(): void
+    {
         $this->given_there_is_a_running_worker_pool_with_num_procs(5);
         $this->given_the_pool_control_requests_a_restart();
         $this->when_the_worker_pool_is_managed();
         $this->then_the_total_running_procs_is(0);
-        $this->then_the_pool_control_status_is(PoolStatus::stopped());
+        $this->then_the_pool_control_status_is(PoolStatus::Stopped);
     }
 
-    #[\PHPUnit\Framework\Attributes\Test]
-    public function restarting_a_worker_pool_restarts_on_second_manage() {
+    #[Test]
+    public function restarting_a_worker_pool_restarts_on_second_manage(): void
+    {
         $this->given_there_is_a_running_worker_pool_with_num_procs(5);
         $this->given_the_pool_control_requests_a_restart();
         $this->when_the_worker_pool_is_managed_n_times([null, null]);
         $this->then_the_total_running_procs_is(5);
-        $this->then_the_pool_control_status_is(PoolStatus::running());
+        $this->then_the_pool_control_status_is(PoolStatus::Running);
     }
 
-    #[\PHPUnit\Framework\Attributes\Test]
-    public function stopping_a_worker_pool() {
+    #[Test]
+    public function stopping_a_worker_pool(): void
+    {
         $this->given_there_is_a_running_worker_pool_with_num_procs(5);
         $this->when_the_worker_pool_is_stopped();
         $this->then_the_total_running_procs_is(0);
-        $this->then_the_pool_control_status_is(PoolStatus::stopped());
+        $this->then_the_pool_control_status_is(PoolStatus::Stopped);
     }
 
-    #[\PHPUnit\Framework\Attributes\Test]
-    public function refreshing_dead_procs() {
+    #[Test]
+    public function refreshing_dead_procs(): void
+    {
         $this->given_there_is_a_running_worker_pool_with_num_procs(5);
         $this->given_a_proc_is_killed(3);
         $this->when_the_worker_pool_is_managed();
         $this->then_the_total_running_procs_is(5);
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('provide_for_scaling_procs')]
-    #[\PHPUnit\Framework\Attributes\Test]
-    public function can_scale_procs_to_meet_autoscale_expectations(int $expectedNumProcs) {
+    #[DataProvider('provide_for_scaling_procs')]
+    #[Test]
+    public function can_scale_procs_to_meet_autoscale_expectations(int $expectedNumProcs): void
+    {
         $this->given_there_is_a_running_worker_pool_with_num_procs(5);
         $this->given_the_unprocessed_message_count_is($expectedNumProcs);
         $this->when_the_worker_pool_is_managed();
         $this->then_the_total_running_procs_is($expectedNumProcs);
     }
 
-    public static function provide_for_scaling_procs() {
+    public static function provide_for_scaling_procs(): \Iterator
+    {
         yield 'scale up' => [6];
         yield 'scale down' => [5];
     }
 
-    #[\PHPUnit\Framework\Attributes\Test]
-    public function can_maintain_state_to_auto_scale() {
-        $this->given_there_is_a_running_worker_pool_with_num_procs(5, function() {
+    #[Test]
+    public function can_maintain_state_to_auto_scale(): void
+    {
+        $this->given_there_is_a_running_worker_pool_with_num_procs(5, function (): void {
             $this->given_there_is_a_queue_size_auto_scale();
             $this->given_there_is_a_wrapping_debouncing_auto_scale();
         });
@@ -102,14 +115,15 @@ final class WorkerPoolTest extends TestCase
         $this->then_the_total_running_procs_is(5);
     }
 
-    #[\PHPUnit\Framework\Attributes\Test]
-    public function performs_heart_beats() {
+    #[Test]
+    public function performs_heart_beats(): void
+    {
         $this->given_there_is_a_running_worker_pool_with_num_procs(5);
         $this->given_the_unprocessed_message_count_is(5);
         $this->given_the_pool_control_has_been_reset();
         $this->when_the_worker_pool_is_managed_n_times([10, 40, 10]);
         $this->then_the_total_running_procs_is(5);
-        $this->then_the_pool_control_status_is(PoolStatus::running());
+        $this->then_the_pool_control_status_is(PoolStatus::Running);
         $this->then_the_last_heartbeat_log_should_match([
             'num_procs' => 5,
             'pool' => 'test',
@@ -117,11 +131,13 @@ final class WorkerPoolTest extends TestCase
         ]);
     }
 
-    private function given_the_unprocessed_message_count_is(int $messageCount) {
+    private function given_the_unprocessed_message_count_is(int $messageCount): void
+    {
         $this->getMessageCount->messageCount = $messageCount;
     }
 
-    private function given_the_worker_pool_is_created(): void {
+    private function given_the_worker_pool_is_created(): void
+    {
         $this->workerPool = new WorkerPool(
             'test',
             $this->getMessageCount,
@@ -133,69 +149,82 @@ final class WorkerPoolTest extends TestCase
         );
     }
 
-    private function given_there_is_a_running_worker_pool_with_num_procs(int $numProcs = 5, ?callable $initAutoScale = null) {
+    private function given_there_is_a_running_worker_pool_with_num_procs(int $numProcs = 5, ?callable $initAutoScale = null): void
+    {
         $this->given_the_unprocessed_message_count_is($numProcs);
-        ($initAutoScale ?? function() {
+        ($initAutoScale ?? function (): void {
             $this->given_there_is_a_queue_size_auto_scale();
         })();
         $this->given_the_worker_pool_is_created();
         $this->when_the_worker_pool_is_managed();
     }
 
-    private function given_there_is_a_queue_size_auto_scale() {
+    private function given_there_is_a_queue_size_auto_scale(): void
+    {
         $this->autoScale = new QueueSizeMessageRateAutoScale();
     }
 
-    private function given_there_is_a_wrapping_debouncing_auto_scale(): void {
+    private function given_there_is_a_wrapping_debouncing_auto_scale(): void
+    {
         $this->autoScale = new DebouncingAutoScale($this->autoScale);
     }
 
-    private function given_the_pool_control_requests_a_restart() {
+    private function given_the_pool_control_requests_a_restart(): void
+    {
         $this->poolControl->restart();
     }
 
-    private function given_a_proc_is_killed(int $procId) {
+    private function given_a_proc_is_killed(int $procId): void
+    {
         $this->procManager->stopProcess($procId);
     }
 
     /** A pool control could potentially be reset for ephemerally backed pool control stores */
-    private function given_the_pool_control_has_been_reset() {
+    private function given_the_pool_control_has_been_reset(): void
+    {
         $this->poolControl->scaleWorkers(0);
         $this->poolControl->resume();
-        $this->poolControl->updateStatus(PoolStatus::stopped());
+        $this->poolControl->updateStatus(PoolStatus::Stopped);
     }
 
-    private function when_the_worker_pool_is_stopped() {
+    private function when_the_worker_pool_is_stopped(): void
+    {
         $this->workerPool->stop();
     }
 
-    private function when_the_worker_pool_is_managed(?int $timeSinceLastCallSeconds = null) {
+    private function when_the_worker_pool_is_managed(?int $timeSinceLastCallSeconds = null): void
+    {
         $this->workerPool->manage($timeSinceLastCallSeconds);
     }
 
-    private function when_the_worker_pool_is_managed_n_times(array $listOtTimeSinceLastSeconds): void {
+    /** @param list<int|null> $listOtTimeSinceLastSeconds */
+    private function when_the_worker_pool_is_managed_n_times(array $listOtTimeSinceLastSeconds): void
+    {
         foreach ($listOtTimeSinceLastSeconds as $timeSinceLastCallSeconds) {
             $this->workerPool->manage($timeSinceLastCallSeconds);
         }
     }
 
-    private function then_the_total_running_procs_is(int $numProcs): void {
+    private function then_the_total_running_procs_is(int $numProcs): void
+    {
         $this->assertCount(
             $numProcs,
-            array_filter($this->procManager->getProcs(), function(array $proc) { return $proc['isRunning']; })
+            array_filter($this->procManager->getProcs(), static fn (array $proc): bool => $proc['isRunning'])
         );
         $this->assertEquals($numProcs, $this->poolControl->getNumWorkers());
     }
 
-    private function then_the_pool_control_status_is(PoolStatus $status): void {
+    private function then_the_pool_control_status_is(PoolStatus $status): void
+    {
         $this->assertEquals($status, $this->poolControl->getStatus());
     }
 
-    private function then_the_last_heartbeat_log_should_match(array $expectedContext) {
-        $heartbeatLogs = array_filter($this->testLogger->records, function(array $record) {
-            return $record['message'] === 'Running';
-        });
+    /** @param array<string, mixed> $expectedContext */
+    private function then_the_last_heartbeat_log_should_match(array $expectedContext): void
+    {
+        $heartbeatLogs = array_filter($this->testLogger->records, static fn (array $record): bool => 'Running' === $record['message']);
         $record = end($heartbeatLogs);
+        $this->assertNotFalse($record, 'No heartbeat was logged.');
         $this->assertEquals($expectedContext, $record['context']['messenger_auto_scale_event_pool_running_context']);
     }
 }
