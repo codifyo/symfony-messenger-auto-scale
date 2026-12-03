@@ -63,6 +63,19 @@ final class TestKernel extends Kernel
         return $this->getTestDir().'/log';
     }
 
+    /**
+     * Since Symfony 7.4, debug kernels dump a config reference (reference.php, schema.json) into the config
+     * directory of the project, i.e. the root of this repository: redirect it to the test directory.
+     */
+    protected function getKernelParameters(): array {
+        $parameters = parent::getKernelParameters();
+        if (\array_key_exists('.kernel.config_dir', $parameters)) {
+            $parameters['.kernel.config_dir'] = $this->getTestDir().'/config';
+        }
+
+        return $parameters;
+    }
+
     protected function getContainerClass(): string {
         return 'TestKernel'.$this->getConfigHash().'Container';
     }
