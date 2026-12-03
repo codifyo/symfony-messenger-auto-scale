@@ -8,7 +8,7 @@ $logPath = is_array($arguments) && is_string($arguments[1] ?? null) ? $arguments
 
 pcntl_async_signals(true);
 
-foreach ([SIGTERM, SIGINT] as $signal) {
+foreach ([\SIGTERM, \SIGINT] as $signal) {
     pcntl_signal($signal, static function (): void { exit; });
 }
 

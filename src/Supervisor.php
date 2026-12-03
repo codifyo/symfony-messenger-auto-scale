@@ -99,7 +99,7 @@ final class Supervisor
     private function registerPcntlSignalHandlers(): void
     {
         pcntl_async_signals(true);
-        foreach ([SIGTERM, SIGINT] as $signal) {
+        foreach ([\SIGTERM, \SIGINT] as $signal) {
             pcntl_signal($signal, function (): void {
                 $this->shouldShutdown = true;
             });
