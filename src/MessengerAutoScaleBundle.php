@@ -2,81 +2,74 @@
 
 namespace Codifyo\SymfonyMessengerAutoScale;
 
-use Symfony\Component\Config\Definition\Builder\BooleanNodeDefinition;
-use Symfony\Component\Config\Definition\Builder\ScalarNodeDefinition;
-use Symfony\Component\Config\Definition\ConfigurationInterface;
+use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
+use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
-use Symfony\Component\DependencyInjection\Extension\Extension;
-use Symfony\Component\DependencyInjection\Extension\ExtensionInterface;
-use Symfony\Component\DependencyInjection\Loader\XmlFileLoader;
-use Symfony\Component\HttpKernel\Bundle\Bundle;
-use Symfony\Component\Config\FileLocator;
-use function Krak\Schema\{
-    bool,
-    dict,
-    struct,
-    int,
-    listOf,
-    string,
-    ProcessSchema\SymfonyConfig\configTree};
+use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
+use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
 
-class MessengerAutoScaleBundle extends Bundle
+class MessengerAutoScaleBundle extends AbstractBundle
 {
-    const TAG_RAISE_ALERTS = 'messenger_auto_scale.raise_alerts';
+    public const TAG_RAISE_ALERTS = 'messenger_auto_scale.raise_alerts';
 
-    public function build(ContainerBuilder $container) {
+    /** Parameter holding the processed bundle configuration, consumed by the compiler pass. */
+    public const CONFIG_PARAMETER = 'messenger_auto_scale.config';
+
+    protected string $extensionAlias = 'messenger_auto_scale';
+
+    public function build(ContainerBuilder $container): void {
+        parent::build($container);
         $container->addCompilerPass(new DependencyInjection\BuildSupervisorPoolConfigCompilerPass());
         $container->registerForAutoconfiguration(RaiseAlerts::class)->addTag(self::TAG_RAISE_ALERTS);
     }
 
-    public function getContainerExtension(): ExtensionInterface {
-        return new class() extends Extension {
-            public function getAlias(): string {
-                return 'messenger_auto_scale';
-            }
+    public function configure(DefinitionConfigurator $definition): void {
+        /** @var ArrayNodeDefinition $rootNode */
+        $rootNode = $definition->rootNode();
+        $rootNode
+            ->children()
+                ->scalarNode('console_path')
+                    ->info('Path to the console used to launch the workers.')
+                    ->defaultValue('%kernel.project_dir%/bin/console')
+                ->end()
+                ->booleanNode('must_match_all_receivers')
+                    ->info('Throw an exception if a messenger receiver is not consumed by any pool.')
+                    ->defaultTrue()
+                ->end()
+                ->scalarNode('pool_control_cache')
+                    ->info('Id of the PSR-6 cache pool service used to share the state of the pools between processes.')
+                    ->defaultValue('cache.app')
+                    ->cannotBeEmpty()
+                ->end()
+                ->arrayNode('pools')
+                    ->useAttributeAsKey('name')
+                    ->arrayPrototype()
+                        // Unknown keys (e.g. heartbeat_interval) are kept and exposed through PoolConfig::attributes().
+                        ->ignoreExtraKeys(false)
+                        ->children()
+                            ->integerNode('min_procs')->end()
+                            ->integerNode('max_procs')->end()
+                            ->integerNode('message_rate')->end()
+                            ->integerNode('scale_up_threshold_seconds')->end()
+                            ->integerNode('scale_down_threshold_seconds')->end()
+                            ->scalarNode('worker_command')->end()
+                            ->arrayNode('worker_command_options')
+                                ->scalarPrototype()->end()
+                            ->end()
+                            ->integerNode('backed_up_alert_threshold')->end()
+                            ->scalarNode('receivers')->end()
+                        ->end()
+                    ->end()
+                ->end()
+            ->end();
+    }
 
-            /** @param mixed[] $configs */
-            public function load(array $configs, ContainerBuilder $container): void {
-                $configuration = $this->getConfiguration($configs, $container);
-                $processedConfig = $this->processConfiguration($configuration, $configs);
-                $this->loadServices($container);
+    /** @param array<string, mixed> $config */
+    public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void {
+        $container->import(\dirname(__DIR__).'/config/services.yaml');
 
-                // processed pool config to be accessible as a parameter.
-                $container->setParameter('krak.messenger_auto_scale.config.pools', $processedConfig);
-                $container->findDefinition(ProcessManager\SymfonyMessengerProcessManagerFactory::class)
-                    ->addArgument($processedConfig['console_path']);
-            }
-
-            public function getConfiguration(array $config, ContainerBuilder $container) {
-                return new class() implements ConfigurationInterface {
-                    public function getConfigTreeBuilder() {
-                        return configTree('messenger_auto_scale', struct([
-                            'console_path' => string(['configure' => function(ScalarNodeDefinition $def) {
-                                $def->defaultValue('%kernel.project_dir%/bin/console');
-                            }]),
-                            'must_match_all_receivers' => bool(['configure' => function(BooleanNodeDefinition $def) {
-                                $def->defaultTrue();
-                            }]),
-                            'pools' => dict(struct([
-                                'min_procs' => int(),
-                                'max_procs' => int(),
-                                'message_rate' => int(),
-                                'scale_up_threshold_seconds' => int(),
-                                'scale_down_threshold_seconds' => int(),
-                                'worker_command' => string(),
-                                'worker_command_options' => listOf(string()),
-                                'backed_up_alert_threshold' => int(),
-                                'receivers' => string(),
-                            ], ['allowExtraKeys' => true]))
-                        ]));
-                    }
-                };
-            }
-
-            private function loadServices(ContainerBuilder $container): void {
-                $loader = new XmlFileLoader($container, new FileLocator(__DIR__ . '/Resources/config'));
-                $loader->load('services.xml');
-            }
-        };
+        $builder->setParameter(self::CONFIG_PARAMETER, $config);
+        $builder->setParameter('messenger_auto_scale.console_path', $config['console_path']);
+        $builder->setAlias('messenger_auto_scale.pool_control_cache', (string) $config['pool_control_cache']);
     }
 }

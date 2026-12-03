@@ -2,28 +2,21 @@
 
 namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature;
 
-use Codifyo\SymfonyMessengerAutoScale\{
-    AggregatingReceiverMessageCount,
-    MessengerAutoScaleBundle,
-    SupervisorPoolConfig
-};
+use Codifyo\SymfonyMessengerAutoScale\AggregatingReceiverMessageCount;
+use Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Bundle\InitsKernel;
+use Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\Message\HandledMessageLog;
 use Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\RequiresSupervisorPoolConfigs;
-use Krak\SymfonyMessengerRedis\MessengerRedisBundle;
-use Nyholm\BundleTest\BaseBundleTestCase;
-use Nyholm\BundleTest\CompilerPass\PublicServicePass;
+use PHPUnit\Framework\TestCase;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Process\Process;
 
-final class BundleTest extends BaseBundleTestCase
+final class BundleTest extends TestCase
 {
+    use InitsKernel;
+
     /** @var RequiresSupervisorPoolConfigs */
     private $requiresPoolConfigs;
     private $proc;
-
-    protected function setUp(): void {
-        parent::setUp();
-        $this->addCompilerPass(new PublicServicePass('/(Krak.*|krak\..*|messenger.default_serializer|messenger.receiver_locator|.*MessageBus.*)/'));
-    }
 
     protected function tearDown(): void {
         if ($this->proc) {
@@ -31,11 +24,7 @@ final class BundleTest extends BaseBundleTestCase
         }
     }
 
-    protected function getBundleClass() {
-        return MessengerAutoScaleBundle::class;
-    }
-
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function supervisor_pool_config_is_built_from_sf_configuration() {
         $this->given_the_kernel_is_booted_with_config($this->messengerAndAutoScaleConfig());
         $this->when_the_requires_supervisor_pool_configs_is_created();
@@ -45,7 +34,7 @@ final class BundleTest extends BaseBundleTestCase
         ]);
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function supervisor_pool_config_receiver_ids_are_sorted_off_of_transport_priority_option() {
         $this->given_the_kernel_is_booted_with_config($this->messengerAndAutoScaleConfigWithPriority());
         $this->when_the_requires_supervisor_pool_configs_is_created();
@@ -54,7 +43,7 @@ final class BundleTest extends BaseBundleTestCase
         ]);
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function receiver_to_pool_mapping_is_built_from_auto_scale_config() {
         $this->given_the_kernel_is_booted_with_config($this->messengerAndAutoScaleConfig());
         $this->when_the_requires_supervisor_pool_configs_is_created();
@@ -65,9 +54,10 @@ final class BundleTest extends BaseBundleTestCase
         ]);
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function consuming_messages_with_a_running_supervisor() {
         $this->given_the_message_info_file_is_reset();
+        $this->given_redis_is_empty();
         $this->given_the_kernel_is_booted_with_config($this->messengerAndAutoScaleConfig());
         $this->given_the_supervisor_is_started();
         $this->when_the_messages_are_dispatched();
@@ -80,18 +70,18 @@ final class BundleTest extends BaseBundleTestCase
     }
 
     private function given_the_message_info_file_is_reset() {
-        @unlink(__DIR__ . '/Fixtures/_message-info.txt');
+        HandledMessageLog::reset();
+    }
+
+    /** Messages left by a previous run would be consumed again and break the assertions. */
+    private function given_redis_is_empty(): void {
+        $redis = new \Redis();
+        $redis->connect(getenv('REDIS_HOST') ?: 'localhost');
+        $redis->flushAll();
     }
 
     private function given_the_kernel_is_booted_with_config(array $configFiles) {
-        $kernel = $this->createKernel();
-        $kernel->addBundle(Fixtures\TestFixtureBundle::class);
-        $kernel->addBundle(MessengerRedisBundle::class);
-        $kernel->addConfigFile(__DIR__ . '/Fixtures/framework-config.yaml');
-        foreach ($configFiles as $configFile) {
-            $kernel->addConfigFile($configFile);
-        }
-        $this->bootKernel();
+        $this->given_the_kernel_is_booted_with_config_resources($configFiles);
     }
 
     private function messengerAndAutoScaleConfig(): array {
@@ -176,7 +166,11 @@ final class BundleTest extends BaseBundleTestCase
     }
 
     private function then_the_message_info_file_matches_the_messages_sent() {
-        $res = array_map('trim', file(__DIR__ . '/Fixtures/_message-info.txt'));
+        // An empty queue only means the messages were fetched by the workers: wait for the handlers to finish.
+        $this->waitUntil(function() {
+            return \count(HandledMessageLog::read()) >= 5;
+        });
+        $res = HandledMessageLog::read();
         sort($res);
         $this->assertEquals([
             'catalog: 1',

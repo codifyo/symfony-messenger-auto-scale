@@ -19,10 +19,8 @@ final class AutoScaleTest extends TestCase
         $this->poolConfig = new PoolConfig();
     }
 
-    /**
-     * @test
-     * @dataProvider provide_for_min_max_boundaries
-     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('provide_for_min_max_boundaries')]
+    #[\PHPUnit\Framework\Attributes\Test]
     public function can_clip_to_min_max_boundaries(int $numProcs, int $expectedNumProcs) {
         $this->given_there_is_a_static_auto_scale_at($numProcs);
         $this->given_there_is_a_wrapping_min_max_auto_scale();
@@ -31,16 +29,14 @@ final class AutoScaleTest extends TestCase
         $this->then_expected_num_procs_is($expectedNumProcs);
     }
 
-    public function provide_for_min_max_boundaries() {
+    public static function provide_for_min_max_boundaries() {
         yield 'below min' => [0, 1];
         yield 'ok' => [3, 3];
         yield 'above max' => [6, 5];
     }
 
-    /**
-     * @test
-     * @dataProvider provide_for_queue_size_and_message_rate
-     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('provide_for_queue_size_and_message_rate')]
+    #[\PHPUnit\Framework\Attributes\Test]
     public function can_determine_num_procs_on_queue_size_and_message_rate(int $queueSize, int $messageRate, int $expectedNumProcs) {
         $this->given_there_is_a_queue_size_threshold_auto_scale();
         $this->given_the_pool_config_has_message_rate($messageRate);
@@ -48,7 +44,7 @@ final class AutoScaleTest extends TestCase
         $this->then_expected_num_procs_is($expectedNumProcs);
     }
 
-    public function provide_for_queue_size_and_message_rate() {
+    public static function provide_for_queue_size_and_message_rate() {
         yield 'queue@0,100' => [0, 100, 0];
         yield 'queue@50,100' => [50, 100, 1];
         yield 'queue@100,100' => [100, 100, 1];
@@ -60,11 +56,11 @@ final class AutoScaleTest extends TestCase
     }
 
     /**
-     * @test
-     * @dataProvider provide_for_debouncing
      *
      * @param array<array{int, int}>> $runs array of tuples where first element is queueSize and next element is current num procs
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('provide_for_debouncing')]
+    #[\PHPUnit\Framework\Attributes\Test]
     public function debounces_auto_scaling(array $runs, int $expectedProcs) {
         $this->given_there_is_a_queue_size_threshold_auto_scale();
         $this->given_there_is_a_wrapping_debouncing_auto_scale();
@@ -76,7 +72,7 @@ final class AutoScaleTest extends TestCase
         $this->then_expected_num_procs_is($expectedProcs);
     }
 
-    public function provide_for_debouncing() {
+    public static function provide_for_debouncing() {
         yield 'no debouncing on first auto scale up' => [[
            [2, 0]
         ], 2];

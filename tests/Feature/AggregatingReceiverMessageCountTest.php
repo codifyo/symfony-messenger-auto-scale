@@ -7,7 +7,7 @@ use PHPUnit\Framework\TestCase;
 
 final class AggregatingReceiverMessageCountTest extends TestCase
 {
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function creation_from_receiver_locator() {
         $getMessageCount = AggregatingReceiverMessageCount::createFromReceiverIds(['a', 'b'], new ArrayContainer([
             'a' => new StaticGetMessageCount(5),

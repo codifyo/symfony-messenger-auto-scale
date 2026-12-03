@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: PHP ${{ matrix.php }} / Symfony ${{ matrix.symfony }}${{ matrix.dependencies == 'lowest' && ' (lowest)' || '' }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Only the valid combinations: Symfony 7.4 needs PHP 8.2+, Symfony 8 needs PHP 8.4+.
+          - { php: '8.1', symfony: '6.4.*', dependencies: lowest }
+          - { php: '8.1', symfony: '6.4.*' }
+          - { php: '8.2', symfony: '6.4.*' }
+          - { php: '8.2', symfony: '7.4.*' }
+          - { php: '8.3', symfony: '6.4.*' }
+          - { php: '8.3', symfony: '7.4.*' }
+          - { php: '8.4', symfony: '6.4.*' }
+          - { php: '8.4', symfony: '7.4.*' }
+          - { php: '8.4', symfony: '8.*' }
+          - { php: '8.5', symfony: '7.4.*' }
+          - { php: '8.5', symfony: '8.*' }
+
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      REDIS_HOST: 127.0.0.1
+      # Read by symfony/flex to install a single version of the Symfony components.
+      SYMFONY_REQUIRE: ${{ matrix.symfony }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pcntl, posix, redis
+          coverage: none
+          tools: flex
+
+      - name: Install dependencies
+        uses: ramsey/composer-install@v3
+        with:
+          dependency-versions: ${{ matrix.dependencies || 'highest' }}
+
+      - name: Installed versions
+        run: composer show | grep -E '^(symfony/(framework-bundle|messenger|redis-messenger)|phpunit/phpunit|psr/log) '
+
+      - name: Run tests
+        run: vendor/bin/phpunit

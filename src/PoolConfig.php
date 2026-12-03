@@ -83,7 +83,7 @@ final class PoolConfig implements \JsonSerializable
         return $this->attributes;
     }
 
-    public function jsonSerialize() {
+    public function jsonSerialize(): array {
         return get_object_vars($this);
     }
 }

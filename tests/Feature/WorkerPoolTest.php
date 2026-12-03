@@ -11,7 +11,7 @@ use Codifyo\SymfonyMessengerAutoScale\PoolStatus;
 use Codifyo\SymfonyMessengerAutoScale\ProcessManager\MockProcessManager;
 use Codifyo\SymfonyMessengerAutoScale\WorkerPool;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\Test\TestLogger;
+use Codifyo\SymfonyMessengerAutoScale\Tests\TestLogger;
 use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
 
 final class WorkerPoolTest extends TestCase
@@ -33,7 +33,7 @@ final class WorkerPoolTest extends TestCase
         $this->poolControl = new InMemoryPoolControl();
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function can_start_a_worker_pool() {
         $this->given_the_unprocessed_message_count_is(5);
         $this->given_there_is_a_queue_size_auto_scale();
@@ -43,7 +43,7 @@ final class WorkerPoolTest extends TestCase
         $this->then_the_pool_control_status_is(PoolStatus::running());
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function restarting_a_worker_pool_stops_on_first_manage() {
         $this->given_there_is_a_running_worker_pool_with_num_procs(5);
         $this->given_the_pool_control_requests_a_restart();
@@ -52,7 +52,7 @@ final class WorkerPoolTest extends TestCase
         $this->then_the_pool_control_status_is(PoolStatus::stopped());
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function restarting_a_worker_pool_restarts_on_second_manage() {
         $this->given_there_is_a_running_worker_pool_with_num_procs(5);
         $this->given_the_pool_control_requests_a_restart();
@@ -61,7 +61,7 @@ final class WorkerPoolTest extends TestCase
         $this->then_the_pool_control_status_is(PoolStatus::running());
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function stopping_a_worker_pool() {
         $this->given_there_is_a_running_worker_pool_with_num_procs(5);
         $this->when_the_worker_pool_is_stopped();
@@ -69,7 +69,7 @@ final class WorkerPoolTest extends TestCase
         $this->then_the_pool_control_status_is(PoolStatus::stopped());
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function refreshing_dead_procs() {
         $this->given_there_is_a_running_worker_pool_with_num_procs(5);
         $this->given_a_proc_is_killed(3);
@@ -77,10 +77,8 @@ final class WorkerPoolTest extends TestCase
         $this->then_the_total_running_procs_is(5);
     }
 
-    /**
-     * @test
-     * @dataProvider provide_for_scaling_procs
-     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('provide_for_scaling_procs')]
+    #[\PHPUnit\Framework\Attributes\Test]
     public function can_scale_procs_to_meet_autoscale_expectations(int $expectedNumProcs) {
         $this->given_there_is_a_running_worker_pool_with_num_procs(5);
         $this->given_the_unprocessed_message_count_is($expectedNumProcs);
@@ -88,12 +86,12 @@ final class WorkerPoolTest extends TestCase
         $this->then_the_total_running_procs_is($expectedNumProcs);
     }
 
-    public function provide_for_scaling_procs() {
+    public static function provide_for_scaling_procs() {
         yield 'scale up' => [6];
         yield 'scale down' => [5];
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function can_maintain_state_to_auto_scale() {
         $this->given_there_is_a_running_worker_pool_with_num_procs(5, function() {
             $this->given_there_is_a_queue_size_auto_scale();
@@ -104,7 +102,7 @@ final class WorkerPoolTest extends TestCase
         $this->then_the_total_running_procs_is(5);
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function performs_heart_beats() {
         $this->given_there_is_a_running_worker_pool_with_num_procs(5);
         $this->given_the_unprocessed_message_count_is(5);

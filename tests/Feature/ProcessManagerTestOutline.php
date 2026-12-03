@@ -9,12 +9,18 @@ abstract class ProcessManagerTestOutline extends TestCase
 {
     abstract public function createProcessManager(): ProcessManager;
 
+    /** Outside of the project: concurrent appends to a Docker bind mount (Windows/macOS) are not atomic. */
+    protected static function logPath(): string {
+        return sys_get_temp_dir() . '/codifyo-messenger-auto-scale-tests/run-proc.log';
+    }
+
     public static function setUpBeforeClass(): void {
-        @unlink(__DIR__ . '/ProcessManager/Fixtures/run-proc.log');
+        @mkdir(\dirname(self::logPath()), 0777, true);
+        @unlink(self::logPath());
     }
 
     public static function tearDownAfterClass(): void {
-        @unlink(__DIR__ . '/ProcessManager/Fixtures/run-proc.log');
+        @unlink(self::logPath());
     }
 
     public function test_can_manage_procs() {
@@ -29,19 +35,35 @@ abstract class ProcessManagerTestOutline extends TestCase
         $proc1Pid = $procManager->getPid($proc1);
         $proc2Pid = $procManager->getPid($proc2);
 
-        usleep(100000);
+        // Wait until both processes have started and written to the log (up to 10 seconds): a fixed delay
+        // is not enough on slow file systems (e.g. Docker bind mounts on Windows/macOS).
+        $this->waitUntilBothProcessesHaveLogged();
 
         $procManager->killProcess($proc1);
         $procManager->killProcess($proc2);
         $this->assertEquals(false, $procManager->isProcessRunning($proc1));
         $this->assertEquals(false, $procManager->isProcessRunning($proc2));
 
-        $rows = array_unique(file(__DIR__ . '/ProcessManager/Fixtures/run-proc.log'));
-        sort($rows);
+        $rows = $this->readLoggedRows();
 
         $this->assertEquals([
             "log: $proc1Pid\n",
             "log: $proc2Pid\n",
         ], $rows);
+    }
+
+    private function waitUntilBothProcessesHaveLogged(): void {
+        $deadline = microtime(true) + 10;
+        while (\count($this->readLoggedRows()) < 2 && microtime(true) < $deadline) {
+            usleep(50000);
+        }
+    }
+
+    /** @return list<string> */
+    private function readLoggedRows(): array {
+        $rows = array_values(array_unique(@file(self::logPath()) ?: []));
+        sort($rows);
+
+        return $rows;
     }
 }

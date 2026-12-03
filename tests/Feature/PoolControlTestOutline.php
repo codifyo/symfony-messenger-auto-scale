@@ -11,7 +11,7 @@ abstract class PoolControlTestOutline extends TestCase
 {
     abstract public function createPoolControls(): array;
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function can_start_pool() {
         /** @var PoolControl\WorkerPoolControl $workerControl */
         $tup = $this->createPoolControls();
@@ -29,10 +29,8 @@ abstract class PoolControlTestOutline extends TestCase
         return $tup;
     }
 
-    /**
-     * @test
-     * @depends can_start_pool
-     */
+    #[\PHPUnit\Framework\Attributes\Depends('can_start_pool')]
+    #[\PHPUnit\Framework\Attributes\Test]
     public function can_scale_workers(array $tup) {
         /** @var PoolControl\WorkerPoolControl */
         /** @var PoolControl\ActorPoolControl */
@@ -44,10 +42,8 @@ abstract class PoolControlTestOutline extends TestCase
         return $tup;
     }
 
-    /**
-     * @test
-     * @depends can_scale_workers
-     */
+    #[\PHPUnit\Framework\Attributes\Depends('can_scale_workers')]
+    #[\PHPUnit\Framework\Attributes\Test]
     public function can_update_pool_config(array $tup) {
         /** @var PoolControl\WorkerPoolControl */
         /** @var PoolControl\ActorPoolControl */
@@ -61,10 +57,8 @@ abstract class PoolControlTestOutline extends TestCase
         return $tup;
     }
 
-    /**
-     * @test
-     * @depends can_update_pool_config
-     */
+    #[\PHPUnit\Framework\Attributes\Depends('can_update_pool_config')]
+    #[\PHPUnit\Framework\Attributes\Test]
     public function can_request_a_restart(array $tup) {
         /** @var PoolControl\WorkerPoolControl */
         /** @var PoolControl\ActorPoolControl */
@@ -77,10 +71,8 @@ abstract class PoolControlTestOutline extends TestCase
         return $tup;
     }
 
-    /**
-     * @test
-     * @depends can_request_a_restart
-     */
+    #[\PHPUnit\Framework\Attributes\Depends('can_request_a_restart')]
+    #[\PHPUnit\Framework\Attributes\Test]
     public function can_mark_consumer_stopping(array $tup) {
         /** @var PoolControl\WorkerPoolControl */
         /** @var PoolControl\ActorPoolControl */
@@ -93,10 +85,8 @@ abstract class PoolControlTestOutline extends TestCase
         return $tup;
     }
 
-    /**
-     * @test
-     * @depends can_mark_consumer_stopping
-     */
+    #[\PHPUnit\Framework\Attributes\Depends('can_mark_consumer_stopping')]
+    #[\PHPUnit\Framework\Attributes\Test]
     public function can_finish_restart(array $tup) {
         /** @var PoolControl\WorkerPoolControl */
         /** @var PoolControl\ActorPoolControl */
@@ -109,10 +99,8 @@ abstract class PoolControlTestOutline extends TestCase
         return $tup;
     }
 
-    /**
-     * @test
-     * @depends can_finish_restart
-     */
+    #[\PHPUnit\Framework\Attributes\Depends('can_finish_restart')]
+    #[\PHPUnit\Framework\Attributes\Test]
     public function can_request_a_pause(array $tup) {
         /** @var PoolControl\WorkerPoolControl */
         /** @var PoolControl\ActorPoolControl */
@@ -125,10 +113,8 @@ abstract class PoolControlTestOutline extends TestCase
         return $tup;
     }
 
-    /**
-     * @test
-     * @depends can_request_a_pause
-     */
+    #[\PHPUnit\Framework\Attributes\Depends('can_request_a_pause')]
+    #[\PHPUnit\Framework\Attributes\Test]
     public function can_start_pausing_pool(array $tup) {
         /** @var PoolControl\WorkerPoolControl */
         /** @var PoolControl\ActorPoolControl */
@@ -141,10 +127,8 @@ abstract class PoolControlTestOutline extends TestCase
         return $tup;
     }
 
-    /**
-     * @test
-     * @depends can_start_pausing_pool
-     */
+    #[\PHPUnit\Framework\Attributes\Depends('can_start_pausing_pool')]
+    #[\PHPUnit\Framework\Attributes\Test]
     public function can_pause_a_pool(array $tup) {
         /** @var PoolControl\WorkerPoolControl */
         /** @var PoolControl\ActorPoolControl */
@@ -157,10 +141,8 @@ abstract class PoolControlTestOutline extends TestCase
         return $tup;
     }
 
-    /**
-     * @test
-     * @depends can_pause_a_pool
-     */
+    #[\PHPUnit\Framework\Attributes\Depends('can_pause_a_pool')]
+    #[\PHPUnit\Framework\Attributes\Test]
     public function can_request_resume_a_pool(array $tup) {
         /** @var PoolControl\WorkerPoolControl */
         /** @var PoolControl\ActorPoolControl */
@@ -173,10 +155,8 @@ abstract class PoolControlTestOutline extends TestCase
         return $tup;
     }
 
-    /**
-     * @test
-     * @depends can_request_resume_a_pool
-     */
+    #[\PHPUnit\Framework\Attributes\Depends('can_request_resume_a_pool')]
+    #[\PHPUnit\Framework\Attributes\Test]
     public function can_resume_a_pool(array $tup) {
         /** @var PoolControl\WorkerPoolControl */
         /** @var PoolControl\ActorPoolControl */

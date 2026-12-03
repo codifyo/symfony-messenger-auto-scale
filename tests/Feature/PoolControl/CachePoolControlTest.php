@@ -4,12 +4,12 @@ namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature\PoolControl;
 
 use Codifyo\SymfonyMessengerAutoScale\PoolControl;
 use Codifyo\SymfonyMessengerAutoScale\Tests\Feature\PoolControlTestOutline;
-use Symfony\Component\Cache\{Adapter\ArrayAdapter, Psr16Cache};
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 
-final class PsrSimpleCachePoolControlTest extends PoolControlTestOutline
+final class CachePoolControlTest extends PoolControlTestOutline
 {
     public function createPoolControls(): array {
-        $control = new PoolControl\PsrSimpleCachePoolControl(new Psr16Cache(new ArrayAdapter()), 'test');
+        $control = new PoolControl\CachePoolControl(new ArrayAdapter(), 'test');
         return [$control, $control];
     }
 }

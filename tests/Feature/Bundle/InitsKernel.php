@@ -2,36 +2,39 @@
 
 namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Bundle;
 
-use Codifyo\SymfonyMessengerAutoScale\MessengerAutoScaleBundle;
-use Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\TestFixtureBundle;
-use Krak\SymfonyMessengerRedis\MessengerRedisBundle;
-use Nyholm\BundleTest\CompilerPass\PublicServicePass;
-use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\TestKernel;
+use PHPUnit\Framework\Attributes\After;
+use Psr\Container\ContainerInterface;
 
+/** Boots a TestKernel for bundle tests (replaces nyholm/symfony-bundle-test). */
 trait InitsKernel
 {
-    protected function getBundleClass() {
-        return MessengerAutoScaleBundle::class;
+    private ?TestKernel $kernel = null;
+
+    /** @param list<string> $configFiles */
+    private function given_the_kernel_is_booted_with_config_resources(array $configFiles): void {
+        $this->kernel = new TestKernel($configFiles);
+        $this->kernel->boot();
     }
 
-    private function registerPublicServiceCompilerPass() {
-        $this->addCompilerPass(new PublicServicePass('/(Krak.*|krak\..*|messenger.default_serializer|.*MessageBus.*)/'));
-    }
-
-    private function given_the_kernel_is_booted_with_config_resources(array $configResources) {
-        $kernel = $this->createKernel();
-        $kernel->addBundle(TestFixtureBundle::class);
-        $kernel->addBundle(MessengerRedisBundle::class);
-        foreach ($configResources as $config) {
-            $kernel->addConfigFile($config);
-        }
-        $this->bootKernel();
-    }
-
-    private function given_the_kernel_is_booted_with_messenger_and_auto_scale_config() {
+    private function given_the_kernel_is_booted_with_messenger_and_auto_scale_config(): void {
         $this->given_the_kernel_is_booted_with_config_resources([
-            __DIR__ . '/../Fixtures/messenger-config.yaml',
-            __DIR__ . '/../Fixtures/auto-scale-config.yaml',
+            __DIR__.'/../Fixtures/messenger-config.yaml',
+            __DIR__.'/../Fixtures/auto-scale-config.yaml',
         ]);
+    }
+
+    private function getContainer(): ContainerInterface {
+        if (!$this->kernel) {
+            throw new \LogicException('The kernel must be booted first.');
+        }
+
+        return $this->kernel->getContainer();
+    }
+
+    #[After]
+    protected function shutdownKernel(): void {
+        $this->kernel?->shutdown();
+        $this->kernel = null;
     }
 }

@@ -1,9 +1,9 @@
 framework:
   messenger:
     transports:
-      catalog: 'redis://redis:6379?queue=catalog'
-      sales: 'redis://redis:6379?queue=sales'
-      sales_order: 'redis://redis:6379?queue=sales_order'
+      catalog: 'redis://%env(REDIS_HOST)%:6379/catalog'
+      sales: 'redis://%env(REDIS_HOST)%:6379/sales'
+      sales_order: 'redis://%env(REDIS_HOST)%:6379/sales_order'
     routing:
       'Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\Message\CatalogMessage': catalog
       'Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\Message\SalesMessage': [sales, sales_order]

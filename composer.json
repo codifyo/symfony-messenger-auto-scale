@@ -2,7 +2,16 @@
     "name": "codifyo/symfony-messenger-auto-scale",
     "description": "Auto-scaling supervisor for Symfony Messenger workers",
     "type": "symfony-bundle",
-    "keywords": ["symfony", "bundle", "messenger", "autoscaling", "auto-scale", "worker", "queue", "supervisor"],
+    "keywords": [
+        "symfony",
+        "bundle",
+        "messenger",
+        "autoscaling",
+        "auto-scale",
+        "worker",
+        "queue",
+        "supervisor"
+    ],
     "homepage": "https://github.com/codifyo/symfony-messenger-auto-scale",
     "license": "MIT",
     "authors": [
@@ -42,6 +51,7 @@
         "phpstan/phpstan": "^2.1",
         "phpunit/phpunit": "^10.5 || ^11.5 || ^12.0",
         "rector/rector": "^2.0",
+        "symfony/cache": "^6.4 || ^7.4 || ^8.0",
         "symfony/redis-messenger": "^6.4 || ^7.4 || ^8.0"
     },
     "suggest": {
