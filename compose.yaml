@@ -6,6 +6,8 @@
 # (then "composer update" once: each PHP version has its own vendor/ volume).
 services:
   php:
+    # One image per PHP version (otherwise "up" without "--build" reuses the image of another version).
+    image: messenger-auto-scale-php:${PHP_VERSION:-8.4}
     build:
       context: .
       args:

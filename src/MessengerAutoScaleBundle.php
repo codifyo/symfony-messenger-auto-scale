@@ -62,11 +62,37 @@ class MessengerAutoScaleBundle extends AbstractBundle
                                 ->scalarPrototype()->end()
                             ->end()
                             ->integerNode('backed_up_alert_threshold')->end()
-                            ->scalarNode('receivers')->end()
+                            ->variableNode('receivers')
+                                ->info('Receivers consumed by the pool: a glob pattern (e.g. "sales*") or a list of receiver names, in priority order.')
+                                ->isRequired()
+                                ->validate()
+                                    ->ifTrue(static fn (mixed $receivers): bool => !self::isValidReceivers($receivers))
+                                    ->thenInvalid('The receivers of a pool must be a non-empty glob pattern or a non-empty list of receiver names, %s given.')
+                                ->end()
+                            ->end()
                         ->end()
                     ->end()
                 ->end()
             ->end();
+    }
+
+    private static function isValidReceivers(mixed $receivers): bool
+    {
+        if (\is_string($receivers)) {
+            return '' !== trim($receivers);
+        }
+
+        if (!\is_array($receivers) || [] === $receivers || !array_is_list($receivers)) {
+            return false;
+        }
+
+        foreach ($receivers as $receiver) {
+            if (!\is_string($receiver) || '' === trim($receiver)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

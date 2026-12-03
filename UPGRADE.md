@@ -38,6 +38,34 @@ messenger_auto_scale:
   pool_control_cache: cache.app
 ```
 
+#### Receivers of a pool
+
+`receivers` still accepts a glob pattern, and now also a **list of receiver names**:
+
+```yaml
+messenger_auto_scale:
+  pools:
+    sales:
+      receivers: [sales_high, sales]   # consumed in this order: the order of the list is the priority
+    default:
+      receivers: "*"                   # every receiver not taken by a previous pool
+```
+
+- A receiver listed by a pool is reserved for it: no other pool can list it and no glob pattern matches it, whatever
+  the order of the pools.
+- **Priority**: with a list, the order of the list is the consumption priority. With a glob pattern, the receivers
+  are still sorted by the `priority` option of their transport, but this option is **deprecated**: the official
+  Messenger transports (Redis, AMQP, Doctrine) reject unknown options, so it only worked with third-party
+  transports. List the receivers in priority order instead.
+- New validation errors, raised when the container is compiled:
+  - `receivers` is required, and must be a non-empty pattern or a non-empty list of names (a missing `receivers`
+    used to crash with a `TypeError`);
+  - a listed receiver that does not exist;
+  - a receiver listed by two pools;
+  - a glob pattern that matches no receiver (the pool used to start workers with no receiver to consume).
+
+  The error messages list the available receivers.
+
 ### Console commands
 
 The commands are renamed; the old names remain as **deprecated aliases** (they print a warning and trigger a
