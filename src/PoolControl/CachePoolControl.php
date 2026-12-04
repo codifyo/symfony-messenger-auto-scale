@@ -55,6 +55,13 @@ final class CachePoolControl implements ActorPoolControl, WorkerPoolControl
         return \is_string($host) ? $host : null;
     }
 
+    public function getLastUpdateTime(): ?float
+    {
+        $updatedAt = $this->get('updated_at');
+
+        return \is_float($updatedAt) || \is_int($updatedAt) ? (float) $updatedAt : null;
+    }
+
     public function shouldStop(): bool
     {
         return true === $this->get('should_stop') || true === $this->get('should_pause');
@@ -91,6 +98,7 @@ final class CachePoolControl implements ActorPoolControl, WorkerPoolControl
         $this->set('should_stop', false, false);
         $this->set('size_of_queues', $sizeOfQueues, false);
         $this->set('host', (string) gethostname(), false);
+        $this->set('updated_at', microtime(true), false);
         $this->cache->commit();
     }
 
@@ -107,7 +115,7 @@ final class CachePoolControl implements ActorPoolControl, WorkerPoolControl
         return $item->isHit() ? $item->get() : null;
     }
 
-    private function set(string $key, int|string|PoolConfig|bool|PoolStatus|null $value, bool $commit = true): void
+    private function set(string $key, int|float|string|PoolConfig|bool|PoolStatus|null $value, bool $commit = true): void
     {
         $item = $this->cache->getItem($this->key($key))->set($value);
 

@@ -15,6 +15,7 @@ final class InMemoryPoolControl implements ActorPoolControl, WorkerPoolControl
     private bool $shouldPause;
     private ?int $sizeOfQueues = null;
     private ?string $host = null;
+    private ?float $lastUpdateTime = null;
 
     public function __construct(private ?PoolConfig $poolConfig = null)
     {
@@ -42,6 +43,11 @@ final class InMemoryPoolControl implements ActorPoolControl, WorkerPoolControl
     public function getHost(): ?string
     {
         return $this->host;
+    }
+
+    public function getLastUpdateTime(): ?float
+    {
+        return $this->lastUpdateTime;
     }
 
     public function getPoolConfig(): ?PoolConfig
@@ -85,5 +91,6 @@ final class InMemoryPoolControl implements ActorPoolControl, WorkerPoolControl
         $this->shouldStop = false;
         $this->sizeOfQueues = $sizeOfQueues;
         $this->host = (string) gethostname();
+        $this->lastUpdateTime = microtime(true);
     }
 }

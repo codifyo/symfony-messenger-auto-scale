@@ -21,14 +21,14 @@ final class BuildSupervisorPoolConfigCompilerPass implements CompilerPassInterfa
 {
     public function process(ContainerBuilder $container): void
     {
-        [$receiverNames, $receiversWithPriorityOption] = $this->findReceiverNamesSortedByPriorityAndPosition($container);
+        [$receiverNames, $receiversWithPriorityOption, $failureReceiverNames] = $this->findReceiverNamesSortedByPriorityAndPosition($container);
         $config = $this->getBundleConfig($container);
         $scalersConfigResolver = ScalersConfigResolver::fromContainer($container);
         foreach ($config['pools'] as $poolName => $rawPool) {
             $config['pools'][$poolName] = $scalersConfigResolver->resolvePool((string) $poolName, $rawPool);
         }
 
-        $supervisorPoolConfigs = $this->buildSupervisorPoolConfigs($config, $receiverNames, $receiversWithPriorityOption);
+        $supervisorPoolConfigs = $this->buildSupervisorPoolConfigs($config, $receiverNames, $receiversWithPriorityOption, $failureReceiverNames);
         $this->registerMappedPoolConfigData($container, $supervisorPoolConfigs);
         $container->setParameter('messenger_auto_scale.receiver_names', $receiverNames);
     }
@@ -71,15 +71,18 @@ final class BuildSupervisorPoolConfigCompilerPass implements CompilerPassInterfa
      * @param BundleConfig $rawPoolConfig
      * @param list<string> $receiverNames               all the receivers, sorted by priority and position
      * @param list<string> $receiversWithPriorityOption receivers whose transport has a "priority" option
+     * @param list<string> $failureReceiverNames        failure transports: only consumed when listed explicitly
      *
      * @return list<PoolDefinition>
      */
-    private function buildSupervisorPoolConfigs(array $rawPoolConfig, array $receiverNames, array $receiversWithPriorityOption): array
+    private function buildSupervisorPoolConfigs(array $rawPoolConfig, array $receiverNames, array $receiversWithPriorityOption, array $failureReceiverNames): array
     {
         $listedReceivers = $this->findListedReceivers($rawPoolConfig['pools'], $receiverNames);
 
         // Receivers left for the glob patterns.
-        $remainingReceiverNames = array_values(array_diff($receiverNames, array_keys($listedReceivers)));
+        // Failure transports hold the messages that failed: they are replayed on purpose (messenger:failed:retry), so
+        // glob patterns never match them and they do not need a pool; list one explicitly to consume it.
+        $remainingReceiverNames = array_values(array_diff($receiverNames, array_keys($listedReceivers), $failureReceiverNames));
         $poolDefinitions = [];
         foreach ($rawPoolConfig['pools'] as $poolName => $rawPool) {
             $poolName = (string) $poolName;
@@ -185,13 +188,15 @@ final class BuildSupervisorPoolConfigCompilerPass implements CompilerPassInterfa
      * Receivers are read from the services tagged "messenger.receiver" (the transports declared in the framework
      * configuration, in declaration order, plus any custom receiver), instead of re-processing the framework config.
      *
-     * @return array{list<string>, list<string>} the receiver names sorted by priority and position, and the receivers
-     *                                           whose transport has a "priority" option
+     * @return array{list<string>, list<string>, list<string>} the receiver names sorted by priority and position, the
+     *                                                         receivers whose transport has a "priority" option and
+     *                                                         the failure transports
      */
     private function findReceiverNamesSortedByPriorityAndPosition(ContainerBuilder $container): array
     {
         $receiverNamesToSort = [];
         $receiversWithPriorityOption = [];
+        $failureReceiverNames = [];
         $position = 0;
         foreach ($container->findTaggedServiceIds('messenger.receiver') as $serviceId => $tags) {
             $options = $this->findTransportOptions($container->getDefinition($serviceId));
@@ -207,6 +212,9 @@ final class BuildSupervisorPoolConfigCompilerPass implements CompilerPassInterfa
                 if (\array_key_exists('priority', $options)) {
                     $receiversWithPriorityOption[] = $name;
                 }
+                if (\is_array($tag) && true === ($tag['is_failure_transport'] ?? false)) {
+                    $failureReceiverNames[] = $name;
+                }
                 ++$position;
             }
         }
@@ -216,7 +224,7 @@ final class BuildSupervisorPoolConfigCompilerPass implements CompilerPassInterfa
             static fn (array $a, array $b): int => ($b['priority'] <=> $a['priority']) ?: ($a['position'] <=> $b['position'])
         );
 
-        return [array_column($receiverNamesToSort, 'name'), $receiversWithPriorityOption];
+        return [array_column($receiverNamesToSort, 'name'), $receiversWithPriorityOption, $failureReceiverNames];
     }
 
     /**

@@ -54,6 +54,9 @@ messenger_auto_scale:
 
 - A receiver listed by a pool is reserved for it: no other pool can list it and no glob pattern matches it, whatever
   the order of the pools.
+- **Failure transports** are no longer matched by glob patterns, and `must_match_all_receivers` does not require a
+  pool for them: krak consumed them with a `"*"` pool, replaying failed messages continuously. List one explicitly
+  (`receivers: [failed]`) to keep consuming it.
 - **Priority**: with a list, the order of the list is the consumption priority. With a glob pattern, the receivers
   are still sorted by the `priority` option of their transport, but this option is **deprecated**: the official
   Messenger transports (Redis, AMQP, Doctrine) reject unknown options, so it only worked with third-party
@@ -159,6 +162,12 @@ killing it, even in the middle of a message).
 - After a restart (`pool:restart`) or a pause, the pool waits for its workers to finish their message before starting
   new ones, and its status is updated as soon as it runs again (it used to stay `stopped` until the next heartbeat).
 
+### Crashing workers
+
+A worker dying less than 10 seconds after its start is considered crashed. After the first crash, the pool waits 1, 2,
+4… up to 60 seconds before starting workers again (krak restarted them every second, in a loop); from the 5th
+consecutive crash, an error is logged (`pool_restart_delayed`).
+
 ### Logs
 
 - Log levels: heartbeats (`pool_running`) are logged at `debug` level, worker restarts (`pool_restart_proc`) at
@@ -194,7 +203,8 @@ Only relevant if your code uses the classes of the bundle (custom auto scale, po
   `getPid(mixed $processRef): ?int`, and a new method
   `getTerminationDetails(mixed $processRef): ProcessManager\TerminationDetails`, plus
   `terminateProcess(mixed $processRef): void` (graceful, non-blocking) and `forceKillProcess(mixed $processRef): void`.
-- **`PoolControl`** gets `getHost(): ?string` (host of the supervisor that last updated the pool).
+- **`PoolControl`** gets `getHost(): ?string` (host of the supervisor that last updated the pool) and
+  `getLastUpdateTime(): ?float`; `PoolControl\PoolHealth::isStale()` tells whether the state of a pool is stale.
 - **`Supervisor`** and **`WorkerPool`** take optional collaborators for the new features (`BusyWorkerManager`,
   `SupervisorControl`); `WorkerPool::stop()` is complemented by `beginStop()` / `awaitStopped()`.
 - **`EventLogger::logEvent()`** takes an optional log level (default `info`).

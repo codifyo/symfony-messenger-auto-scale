@@ -23,6 +23,7 @@ final class ReceiversTest extends TestCase
 
     private const MESSENGER_CONFIG = __DIR__.'/../Fixtures/messenger-config.yaml';
     private const MESSENGER_CONFIG_WITH_PRIORITY = __DIR__.'/../Fixtures/messenger-config-with-priority.yaml';
+    private const MESSENGER_CONFIG_WITH_FAILURE_TRANSPORT = __DIR__.'/../Fixtures/messenger-config-with-failure-transport.yaml';
 
     /**
      * @param array<string, list<string>> $expectedReceiversByPool
@@ -71,6 +72,17 @@ final class ReceiversTest extends TestCase
             pools:
               catalog: { receivers: [catalog_low, catalog, catalog_high, catalog_highest] }
             YAML, ['catalog' => ['catalog_low', 'catalog', 'catalog_high', 'catalog_highest']]];
+
+        yield 'glob: the failure transport is not matched, nor required by must_match_all_receivers' => [self::MESSENGER_CONFIG_WITH_FAILURE_TRANSPORT, <<<'YAML'
+            pools:
+              default: { receivers: "*" }
+            YAML, ['default' => ['sales', 'catalog']]];
+
+        yield 'list: the failure transport can be consumed explicitly' => [self::MESSENGER_CONFIG_WITH_FAILURE_TRANSPORT, <<<'YAML'
+            pools:
+              failed: { receivers: [failed] }
+              default: { receivers: "*" }
+            YAML, ['failed' => ['failed'], 'default' => ['sales', 'catalog']]];
     }
 
     #[Test]

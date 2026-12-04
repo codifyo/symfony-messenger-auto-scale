@@ -150,6 +150,91 @@ final class WorkerPoolStopTest extends TestCase
         $this->assertSame(PoolStatus::Running, $this->poolControl->getStatus());
     }
 
+    #[Test]
+    public function workers_crashing_right_after_starting_are_restarted_with_a_growing_delay(): void
+    {
+        $pool = $this->createRunningPool(1);
+
+        // First quick crash: restarted immediately.
+        $this->processManager->stopProcess(1);
+        $pool->manage(1);
+        $this->assertSame([2], $this->runningPids());
+
+        // Second quick crash: 1 second without worker.
+        $this->processManager->stopProcess(2);
+        $pool->manage(1);
+        $this->assertSame([], $this->runningPids());
+        $this->now += 0.5;
+        $pool->manage(1);
+        $this->assertSame([], $this->runningPids());
+        $this->now += 0.5;
+        $pool->manage(1);
+        $this->assertSame([3], $this->runningPids());
+
+        // Third quick crash: 2 seconds.
+        $this->processManager->stopProcess(3);
+        $pool->manage(1);
+        $this->now += 1.9;
+        $pool->manage(1);
+        $this->assertSame([], $this->runningPids());
+        $this->now += 0.1;
+        $pool->manage(1);
+        $this->assertSame([4], $this->runningPids());
+
+        $this->assertSame([['warning', 1], ['warning', 2]], $this->restartDelays());
+    }
+
+    #[Test]
+    public function a_crash_streak_is_reported_as_an_error_and_capped(): void
+    {
+        $pool = $this->createRunningPool(1);
+        $lastPid = 1;
+
+        for ($crash = 1; $crash <= 9; ++$crash) {
+            $this->processManager->stopProcess($lastPid);
+            $pool->manage(1);
+            if ([] === $this->runningPids()) {
+                // The restart is delayed: wait for it.
+                $this->now += WorkerPool::MAX_RESTART_DELAY;
+                $pool->manage(1);
+            }
+            $pids = $this->runningPids();
+            $this->assertCount(1, $pids);
+            $lastPid = $pids[0];
+            ++$this->now; // dies again 1 second after its start
+        }
+
+        $this->assertSame([
+            ['warning', 1], ['warning', 2], ['warning', 4], ['error', 8], ['error', 16], ['error', 32], ['error', 60], ['error', 60],
+        ], $this->restartDelays());
+    }
+
+    #[Test]
+    public function a_worker_dying_after_running_for_a_while_resets_the_crash_streak(): void
+    {
+        $pool = $this->createRunningPool(1);
+        $this->processManager->stopProcess(1);
+        $pool->manage(1);
+
+        // Worker 2 runs for a minute, then dies: not a crash, restarted immediately.
+        $this->now += 60;
+        $this->processManager->stopProcess(2);
+        $pool->manage(1);
+
+        $this->assertSame([3], $this->runningPids());
+        $this->assertSame([], $this->restartDelays());
+    }
+
+    /** @return list<array{mixed, mixed}> level and delay of each "restart delayed" log */
+    private function restartDelays(): array
+    {
+        return array_map(static function (array $record): array {
+            $context = $record['context']['messenger_auto_scale_event_pool_restart_delayed_context'] ?? null;
+
+            return [$record['level'], \is_array($context) ? $context['delay_seconds'] ?? null : null];
+        }, $this->logs('Workers keep crashing right after starting, delaying the restarts'));
+    }
+
     /**
      * @param array<string, mixed> $attributes
      *

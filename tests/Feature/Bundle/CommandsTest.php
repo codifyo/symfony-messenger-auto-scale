@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Bundle;
 
 use Codifyo\SymfonyMessengerAutoScale\BusyWorker\BusyWorkerManager;
+use Codifyo\SymfonyMessengerAutoScale\PoolStatus;
 use Codifyo\SymfonyMessengerAutoScale\SupervisorControl\SupervisorControl;
 use Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\TestKernel;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Cache\CacheItemPoolInterface;
+use Psr\Container\ContainerInterface;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Tester\ApplicationTester;
 
@@ -109,6 +112,28 @@ final class CommandsTest extends TestCase
         self::assertMatchesRegularExpression('/catalog\s*\|.*\|\s*1\s*\|/', $tester->getDisplay(), 'The paused pool should stop.');
     }
 
+    #[Test]
+    public function pool_status_flags_a_pool_whose_supervisor_stopped_updating_it(): void
+    {
+        $application = $this->createApplication();
+        $tester = new ApplicationTester($application);
+        $tester->run(['command' => 'messenger-auto-scale:pool:status']);
+        self::assertStringContainsString('never', $tester->getDisplay());
+
+        // A supervisor reported the pool running, then disappeared an hour ago.
+        // Private cache pool, reachable through the test container (framework.test).
+        $testContainer = $this->bootedKernel()->getContainer()->get('test.service_container');
+        self::assertInstanceOf(ContainerInterface::class, $testContainer);
+        $cache = $testContainer->get('test.pool_control');
+        self::assertInstanceOf(CacheItemPoolInterface::class, $cache);
+        $cache->save($cache->getItem('messenger_auto_scale_consumer_control_catalog_status')->set(PoolStatus::Running));
+        $cache->save($cache->getItem('messenger_auto_scale_consumer_control_catalog_updated_at')->set(microtime(true) - 3600));
+
+        $tester->run(['command' => 'messenger-auto-scale:pool:status']);
+        self::assertStringContainsString('running (stale)', $tester->getDisplay());
+        self::assertStringContainsString('60min ago', $tester->getDisplay());
+    }
+
     private function setShellVerbosity(?string $verbosity): void
     {
         if (null === $verbosity) {
@@ -194,12 +219,17 @@ final class CommandsTest extends TestCase
      */
     private function getService(string $id): object
     {
-        $service = $this->kernel?->getContainer()->get($id);
+        $service = $this->bootedKernel()->getContainer()->get($id);
         if (!$service instanceof $id) {
             throw new \LogicException(\sprintf('The service "%s" is missing.', $id));
         }
 
         return $service;
+    }
+
+    private function bootedKernel(): TestKernel
+    {
+        return $this->kernel ?? throw new \LogicException('The application must be created first.');
     }
 
     private function createApplication(): Application

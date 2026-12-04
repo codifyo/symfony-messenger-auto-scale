@@ -80,6 +80,13 @@ final class FailingPoolControl implements ActorPoolControl, WorkerPoolControl, P
         return $this->inner->getHost();
     }
 
+    public function getLastUpdateTime(): ?float
+    {
+        $this->failIfNeeded();
+
+        return $this->inner->getLastUpdateTime();
+    }
+
     public function shouldStop(): bool
     {
         $this->failIfNeeded();

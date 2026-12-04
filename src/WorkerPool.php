@@ -27,8 +27,27 @@ final class WorkerPool
     /** Interval between two warnings about workers still finishing their message while the pool stops. */
     private const STOP_WARNING_INTERVAL = 30;
 
+    /** A worker dying sooner than this after its start crashed (bad configuration, unreachable service…). */
+    public const QUICK_CRASH_SECONDS = 10;
+
+    /** Maximum delay before restarting workers that keep crashing. */
+    public const MAX_RESTART_DELAY = 60;
+
+    /** Number of consecutive quick crashes reported as an error. */
+    public const CRASH_STREAK_ERROR = 5;
+
     /** @var list<TProcess> running workers */
     private array $procs = [];
+
+    /** @var list<float> start time of each running worker (same order as) */
+    private array $procStartedAt = [];
+
+    /** Consecutive quick crashes of the workers, and the time of the last one. */
+    private int $crashStreak = 0;
+    private ?float $lastCrashAt = null;
+
+    /** No worker is started before this time (after repeated quick crashes). */
+    private float $startDelayedUntil = 0.0;
 
     /** @var list<array{process: TProcess, stoppingSince: float}> workers asked to stop, not exited yet */
     private array $stoppingProcs = [];
@@ -127,6 +146,7 @@ final class WorkerPool
             } finally {
                 $stoppingSince = $startedAt ?? ($this->clock)();
                 while ([] !== $this->procs) {
+                    array_pop($this->procStartedAt);
                     $this->terminate(array_pop($this->procs), $stoppingSince);
                 }
             }
@@ -201,6 +221,12 @@ final class WorkerPool
             return;
         }
         $this->lastStopWarningAt = $now;
+        // Keep the status of the pool fresh while it waits (it would look stale otherwise). Best effort: a failing pool
+        // control must not interrupt the wait for the workers.
+        try {
+            $this->poolControl->updateStatus(PoolStatus::Stopping);
+        } catch (\Throwable) {
+        }
 
         $this->logEvent('Waiting for workers to finish their message', 'stopping_wait', [
             'pids' => array_map(fn (array $stoppingProc): ?int => $this->processManager->getPid($stoppingProc['process']), $this->stoppingProcs),
@@ -252,7 +278,8 @@ final class WorkerPool
     /** Scales up or down to the expected num procs */
     private function scaleTo(int $expectedNumProcs): void
     {
-        while ($expectedNumProcs > $this->numProcs()) {
+        // Workers keep crashing right after starting: wait before starting new ones.
+        while ($expectedNumProcs > $this->numProcs() && !$this->isStartDelayed()) {
             $this->scaleUp();
         }
         while ($expectedNumProcs < $this->numProcs()) {
@@ -278,14 +305,14 @@ final class WorkerPool
 
         $process = $this->procs[$index];
         array_splice($this->procs, $index, 1);
+        array_splice($this->procStartedAt, $index, 1);
         $this->terminate($process, ($this->clock)());
         $this->poolControl->scaleWorkers($this->numProcs());
     }
 
     private function scaleUp(): void
     {
-        $proc = $this->processManager->createProcess();
-        $this->procs[] = $proc;
+        $this->startProcess();
         $this->logEvent('Scaling up worker pool', 'scale', ['direction' => 'up']);
         $this->poolControl->scaleWorkers($this->numProcs());
     }
@@ -307,23 +334,82 @@ final class WorkerPool
         return \count($this->procs);
     }
 
-    /** if any of our procs got killed for some reason, we'll need to start up a replacement proc */
+    private function startProcess(): void
+    {
+        $this->procs[] = $this->processManager->createProcess();
+        $this->procStartedAt[] = ($this->clock)();
+    }
+
+    private function isStartDelayed(): bool
+    {
+        return ($this->clock)() < $this->startDelayedUntil;
+    }
+
+    /**
+     * Replaces the workers that died. A worker dying right after its start crashed: after the first quick crash, the
+     * pool waits 1, 2, 4… up to MAX_RESTART_DELAY seconds before starting workers again, instead of restarting them
+     * in a loop.
+     */
     private function refreshDeadProcs(): void
     {
+        $now = ($this->clock)();
         $procs = [];
-        foreach ($this->procs as $proc) {
+        $procStartedAt = [];
+        $deadProcs = 0;
+        foreach ($this->procs as $index => $proc) {
             if ($this->processManager->isProcessRunning($proc)) {
                 $procs[] = $proc;
+                $procStartedAt[] = $this->procStartedAt[$index] ?? $now;
                 continue;
             }
 
+            $lifetime = $now - ($this->procStartedAt[$index] ?? $now);
+            $this->recordDeath($lifetime, $now);
             $this->logEvent('Restarting Process', 'restart_proc', [
                 'pid' => $this->processManager->getPid($proc),
                 'termination' => $this->processManager->getTerminationDetails($proc)->toArray(),
+                'lifetime_seconds' => round($lifetime, 3),
+                'crash_streak' => $this->crashStreak,
             ], LogLevel::WARNING);
             $this->processManager->killProcess($proc);
-            $procs[] = $this->processManager->createProcess();
+            ++$deadProcs;
         }
         $this->procs = $procs;
+        $this->procStartedAt = $procStartedAt;
+
+        if (0 === $deadProcs) {
+            return;
+        }
+
+        if ($this->crashStreak >= 2) {
+            $delay = min(self::MAX_RESTART_DELAY, 2 ** ($this->crashStreak - 2));
+            $this->startDelayedUntil = $now + $delay;
+            $this->logEvent('Workers keep crashing right after starting, delaying the restarts', 'restart_delayed', [
+                'crash_streak' => $this->crashStreak,
+                'delay_seconds' => $delay,
+            ], $this->crashStreak >= self::CRASH_STREAK_ERROR ? LogLevel::ERROR : LogLevel::WARNING);
+
+            return;
+        }
+
+        // A single crash: restart immediately.
+        for ($i = 0; $i < $deadProcs; ++$i) {
+            $this->startProcess();
+        }
+    }
+
+    private function recordDeath(float $lifetime, float $now): void
+    {
+        // No crash for a while: start counting again.
+        if (null !== $this->lastCrashAt && $now - $this->lastCrashAt > self::MAX_RESTART_DELAY + self::QUICK_CRASH_SECONDS) {
+            $this->crashStreak = 0;
+        }
+
+        if ($lifetime < self::QUICK_CRASH_SECONDS) {
+            ++$this->crashStreak;
+            $this->lastCrashAt = $now;
+        } else {
+            $this->crashStreak = 0;
+        }
     }
 }
