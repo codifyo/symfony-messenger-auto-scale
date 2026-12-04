@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature;
 
 use Codifyo\SymfonyMessengerAutoScale\PoolConfig;
+use Codifyo\SymfonyMessengerAutoScale\PoolControl\InMemoryPoolControlFactory;
 use Codifyo\SymfonyMessengerAutoScale\ProcessManagerFactory;
 use Codifyo\SymfonyMessengerAutoScale\Supervisor;
+use Codifyo\SymfonyMessengerAutoScale\SupervisorControl\SupervisorControl;
 use Codifyo\SymfonyMessengerAutoScale\SupervisorPoolConfig;
 use Codifyo\SymfonyMessengerAutoScale\Tests\Feature\PoolControl\FailingPoolControl;
 use Codifyo\SymfonyMessengerAutoScale\Tests\Feature\ProcessManager\MockProcessManager;
@@ -51,6 +53,52 @@ final class SupervisorTest extends TestCase
 
         $this->assertSame(2, $this->countScaleUps($logger), 'The pool should have started 2 workers.');
         $this->assertSame([], $processManager->getProcs(), 'All the workers should have been stopped.');
+    }
+
+    #[Test]
+    public function the_stop_deadlines_of_the_pools_overlap(): void
+    {
+        $processManager = new MockProcessManager();
+        // Asks to stop at the first check, once the workers started a (never ending) message.
+        $supervisorControl = new class($processManager) implements SupervisorControl {
+            public function __construct(private readonly MockProcessManager $processManager)
+            {
+            }
+
+            public function requestShutdown(?string $host = null): void
+            {
+            }
+
+            public function isShutdownRequested(string $host, float $since): bool
+            {
+                foreach ($this->processManager->getProcs() as $proc) {
+                    $this->processManager->startMessage($proc['id']);
+                }
+
+                return true;
+            }
+        };
+        $poolConfig = new PoolConfig(null, null, 1, 5, 60, ['stop_deadline' => 2]);
+        $supervisor = new Supervisor(
+            $this->createProcessManagerFactory($processManager),
+            new InMemoryPoolControlFactory(),
+            new ArrayContainer(['a' => new StaticGetMessageCount(1), 'b' => new StaticGetMessageCount(1)]),
+            [new SupervisorPoolConfig('a', $poolConfig, ['a']), new SupervisorPoolConfig('b', $poolConfig, ['b'])],
+            null,
+            null,
+            null,
+            $processManager,
+            $supervisorControl,
+        );
+
+        $startedAt = microtime(true);
+        $supervisor->run();
+        $duration = microtime(true) - $startedAt;
+
+        // 1 second of management, then both busy workers are killed after the common 2 seconds deadline (not 2 + 2).
+        $this->assertSame([1, 2], $processManager->getForceKilled());
+        $this->assertSame([], $processManager->getProcs());
+        $this->assertLessThan(4.5, $duration);
     }
 
     private function createProcessManagerFactory(MockProcessManager $processManager): ProcessManagerFactory

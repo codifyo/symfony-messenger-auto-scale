@@ -48,10 +48,10 @@ final class StatusCommand extends PoolCommand
     private function printPools(OutputInterface $output, array $poolNames): void
     {
         $table = new Table($output);
-        $table->setHeaders(['Pool', 'Size of Queues', 'Num Workers', 'Status', 'Should Stop', 'Config']);
+        $table->setHeaders(['Pool', 'Size of Queues', 'Num Workers', 'Status', 'Should Stop', 'Host', 'Config']);
         foreach ($poolNames as $poolName) {
             $poolControl = $this->poolControlFactory->createForActor($poolName);
-            $table->addRow([$poolName, $poolControl->getSizeOfQueues(), $poolControl->getNumWorkers(), $poolControl->getStatus()->value, $poolControl->shouldStop(), $this->encodePoolConfig($poolControl->getPoolConfig())]);
+            $table->addRow([$poolName, $poolControl->getSizeOfQueues(), $poolControl->getNumWorkers(), $poolControl->getStatus()->value, $poolControl->shouldStop(), $poolControl->getHost() ?? '', $this->encodePoolConfig($poolControl->getPoolConfig())]);
         }
         $table->render();
     }

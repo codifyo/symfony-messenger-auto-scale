@@ -145,6 +145,15 @@ final class PoolConfig implements \JsonSerializable
         return $chain;
     }
 
+    /**
+     * Seconds to wait for the workers to finish their message when the pool stops, before killing them
+     * ("stop_deadline" option); null (the default) to wait indefinitely, 0 to kill them immediately.
+     */
+    public function stopDeadline(): ?int
+    {
+        return self::intOption($this->attributes, 'stop_deadline');
+    }
+
     /** Seconds between two heartbeats of the pool ("heartbeat_interval" option). */
     public function heartbeatInterval(): ?int
     {

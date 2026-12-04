@@ -125,6 +125,39 @@ cron…):
   handled on Windows; elsewhere a warning is logged at startup and the workers are not stopped when the supervisor is
   killed, so keep `ext-pcntl` installed in production.
 
+### Graceful shutdown (new)
+
+Workers are now stopped gracefully, without blocking the supervisor: they receive SIGTERM and a `messenger:consume`
+worker finishes the message it is handling before exiting (krak stopped each worker in turn, waiting 10 seconds before
+killing it, even in the middle of a message).
+
+- **`stop_deadline`** (per pool, seconds): how long to wait for the workers to finish their message when the pool
+  stops, before killing them. Not set or `~`: wait indefinitely (default); `0`: kill them immediately. Align it with
+  the grace period of your process manager (Docker `stop_grace_period`, 10 s by default; Kubernetes
+  `terminationGracePeriodSeconds`, 30 s by default), which kills everything after it.
+- When the supervisor stops, all the workers of all the pools are asked to stop at once, and the stop deadlines of the
+  pools run in parallel.
+- When scaling down, the supervisor stops an **idle worker** first. Workers mark themselves busy while they handle a
+  message (a `WorkerBusyGuard` event subscriber, registered automatically), in files of a local directory:
+
+  ```yaml
+  messenger_auto_scale:
+    busy_dir: '%kernel.project_dir%/var/messenger-auto-scale'   # default
+    busy_file_prefix: 'messenger-busy-'                          # default
+  ```
+
+  The storage can be replaced by aliasing `Codifyo\SymfonyMessengerAutoScale\BusyWorker\BusyWorkerManager` to your own
+  implementation. `ext-posix` (or `/proc`) is used to ignore the markers of workers that are gone.
+- New command **`messenger-auto-scale:shutdown [--host=<hostname>]`**: asks the running supervisors (all of them, or
+  those of a host) to stop gracefully, through the cache of the pools. Supervisors started after the request are not
+  affected. `messenger-auto-scale:pool:status` shows the host of the supervisor of each pool. The hosts compare
+  timestamps: keep their clocks synchronized.
+- New command **`messenger-auto-scale:drain-status [--json]`**: tells whether a worker of this machine/container is
+  handling a message. Exit code `0`: safe to stop, `1`: busy, `2`: unknown (treat it as busy). Useful in a Kubernetes
+  `preStop` hook.
+- After a restart (`pool:restart`) or a pause, the pool waits for its workers to finish their message before starting
+  new ones, and its status is updated as soon as it runs again (it used to stay `stopped` until the next heartbeat).
+
 ### Logs
 
 - Log levels: heartbeats (`pool_running`) are logged at `debug` level, worker restarts (`pool_restart_proc`) at
@@ -158,7 +191,11 @@ Only relevant if your code uses the classes of the bundle (custom auto scale, po
 - **`ProcessManager`** has native types and a template for the process reference:
   `createProcess(): mixed`, `killProcess(mixed $processRef): void`, `isProcessRunning(mixed $processRef): bool`,
   `getPid(mixed $processRef): ?int`, and a new method
-  `getTerminationDetails(mixed $processRef): ProcessManager\TerminationDetails`.
+  `getTerminationDetails(mixed $processRef): ProcessManager\TerminationDetails`, plus
+  `terminateProcess(mixed $processRef): void` (graceful, non-blocking) and `forceKillProcess(mixed $processRef): void`.
+- **`PoolControl`** gets `getHost(): ?string` (host of the supervisor that last updated the pool).
+- **`Supervisor`** and **`WorkerPool`** take optional collaborators for the new features (`BusyWorkerManager`,
+  `SupervisorControl`); `WorkerPool::stop()` is complemented by `beginStop()` / `awaitStopped()`.
 - **`EventLogger::logEvent()`** takes an optional log level (default `info`).
 - **`ProcessManager\MockProcessManager`** was a test helper and is no longer part of the package.
 - **`EventLogger`** no longer extends `Psr\Log\AbstractLogger` (incompatible with psr/log 2 and 3): it wraps a logger.

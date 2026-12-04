@@ -8,6 +8,8 @@ use Codifyo\SymfonyMessengerAutoScale\AutoScale\AutoScalerChainBuilder;
 use Codifyo\SymfonyMessengerAutoScale\AutoScale\DebouncingAutoScale;
 use Codifyo\SymfonyMessengerAutoScale\AutoScale\MinMaxClipAutoScale;
 use Codifyo\SymfonyMessengerAutoScale\AutoScale\QueueSizeMessageRateAutoScale;
+use Codifyo\SymfonyMessengerAutoScale\BusyWorker\BusyWorkerManager;
+use Codifyo\SymfonyMessengerAutoScale\SupervisorControl\SupervisorControl;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
@@ -19,6 +21,9 @@ use Psr\Log\NullLogger;
 final class Supervisor
 {
     public const SLEEP_TIME = 1;
+
+    /** Interval between two checks of the workers while the pools stop, in microseconds. */
+    private const STOP_POLL_INTERVAL = 250_000;
 
     /** @var list<SupervisorPoolConfig> */
     private readonly array $supervisorPoolConfigs;
@@ -35,6 +40,8 @@ final class Supervisor
         ?AutoScale $autoScale = null,
         ?LoggerInterface $logger = null,
         private readonly ?AutoScalerChainBuilder $autoScalerChainBuilder = null,
+        private readonly ?BusyWorkerManager $busyWorkerManager = null,
+        private readonly ?SupervisorControl $supervisorControl = null,
     ) {
         $this->supervisorPoolConfigs = $this->assertUniquePoolNames($supervisorPoolConfigs);
         $this->autoScale = $autoScale ?? self::defaultAutoScale();
@@ -50,6 +57,8 @@ final class Supervisor
     {
         $this->registerSignalHandlers();
 
+        $startedAt = microtime(true);
+        $host = (string) gethostname();
         $workerPools = $this->createWorkersFromPoolConfigs($this->supervisorPoolConfigs);
         try {
             $timeSinceLastCall = null;
@@ -59,6 +68,13 @@ final class Supervisor
                 }
                 sleep(self::SLEEP_TIME);
                 $timeSinceLastCall = self::SLEEP_TIME;
+
+                if ($this->supervisorControl?->isShutdownRequested($host, $startedAt)) {
+                    $this->logger->log(LogLevel::INFO, 'Shutdown requested by the messenger-auto-scale:shutdown command.', [
+                        'messenger_auto_scale_event' => 'supervisor_shutdown_requested',
+                    ]);
+                    $this->shouldShutdown = true;
+                }
             }
         } finally {
             // Also when managing a pool failed (e.g. the transport or the cache is unreachable): never leave
@@ -67,18 +83,53 @@ final class Supervisor
         }
     }
 
-    /** @param list<WorkerPool<mixed>> $workerPools */
+    /**
+     * Stops the pools in two phases: first every worker of every pool is asked to stop, then the supervisor waits
+     * for them. All the pools share the same start time, so that their stop deadlines overlap instead of adding up.
+     *
+     * @param list<WorkerPool<mixed>> $workerPools
+     */
     private function stopPools(array $workerPools): void
     {
+        $startedAt = microtime(true);
         foreach ($workerPools as $pool) {
-            try {
-                $pool->stop();
-            } catch (\Throwable $exception) {
-                $this->logger->log(LogLevel::ERROR, 'An error occurred while stopping a worker pool: '.$exception->getMessage(), [
-                    'messenger_auto_scale_event' => 'supervisor_stop_error',
-                    'exception' => $exception,
-                ]);
+            $this->guard(static fn () => $pool->beginStop($startedAt));
+        }
+
+        $pendingPools = $workerPools;
+        while ([] !== $pendingPools) {
+            foreach ($pendingPools as $index => $pool) {
+                if ($this->guard(static fn (): bool => $pool->awaitStopped()) ?? true) {
+                    unset($pendingPools[$index]);
+                }
             }
+            if ([] !== $pendingPools) {
+                usleep(self::STOP_POLL_INTERVAL);
+            }
+        }
+    }
+
+    /**
+     * Runs a stop step of a pool, logging its error instead of throwing: an error must not prevent the other pools
+     * from stopping.
+     *
+     * @template T
+     *
+     * @param \Closure(): T $step
+     *
+     * @return T|null null when the step failed
+     */
+    private function guard(\Closure $step): mixed
+    {
+        try {
+            return $step();
+        } catch (\Throwable $exception) {
+            $this->logger->log(LogLevel::ERROR, 'An error occurred while stopping a worker pool: '.$exception->getMessage(), [
+                'messenger_auto_scale_event' => 'supervisor_stop_error',
+                'exception' => $exception,
+            ]);
+
+            return null;
         }
     }
 
@@ -127,7 +178,8 @@ final class Supervisor
             $this->processManagerFactory->createFromSupervisorPoolConfig($config),
             $this->createAutoScale($config),
             $this->logger,
-            $config->poolConfig()
+            $config->poolConfig(),
+            $this->busyWorkerManager,
         ), $supervisorPoolConfigs);
     }
 

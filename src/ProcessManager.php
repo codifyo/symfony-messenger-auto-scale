@@ -16,8 +16,27 @@ interface ProcessManager
     /** @return TProcess a process reference */
     public function createProcess(): mixed;
 
-    /** @param TProcess $processRef */
+    /**
+     * Stops the process and waits for it (SIGTERM, then SIGKILL after a few seconds).
+     *
+     * @param TProcess $processRef
+     */
     public function killProcess(mixed $processRef): void;
+
+    /**
+     * Asks the process to stop (SIGTERM) without waiting: a messenger:consume worker finishes the message it is
+     * handling, then exits. {@see isProcessRunning()} tells when it is done.
+     *
+     * @param TProcess $processRef
+     */
+    public function terminateProcess(mixed $processRef): void;
+
+    /**
+     * Kills the process immediately (SIGKILL), even in the middle of a message.
+     *
+     * @param TProcess $processRef
+     */
+    public function forceKillProcess(mixed $processRef): void;
 
     /** @param TProcess $processRef */
     public function isProcessRunning(mixed $processRef): bool;

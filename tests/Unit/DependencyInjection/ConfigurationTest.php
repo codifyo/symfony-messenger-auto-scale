@@ -17,7 +17,7 @@ use Symfony\Component\Yaml\Yaml;
 
 /**
  * Characterization test: the expected values are the output of the original krak/schema based
- * configuration for the same input, plus the new "pool_control_cache" option and the new "scalers" option of the pools.
+ * configuration for the same input, plus the new options: "pool_control_cache", "busy_dir", "busy_file_prefix" and the "scalers" of the pools.
  */
 final class ConfigurationTest extends TestCase
 {
@@ -41,6 +41,8 @@ final class ConfigurationTest extends TestCase
             'console_path' => '%kernel.project_dir%/bin/console',
             'must_match_all_receivers' => true,
             'pool_control_cache' => 'cache.app',
+            'busy_dir' => '%kernel.project_dir%/var/messenger-auto-scale',
+            'busy_file_prefix' => 'messenger-busy-',
             'pools' => [],
         ]];
 
@@ -48,6 +50,8 @@ final class ConfigurationTest extends TestCase
             'console_path' => '%kernel.project_dir%/tests/Feature/Fixtures/console',
             'must_match_all_receivers' => true,
             'pool_control_cache' => 'cache.app',
+            'busy_dir' => '%kernel.project_dir%/var/messenger-auto-scale',
+            'busy_file_prefix' => 'messenger-busy-',
             'pools' => [
                 'sales' => [
                     'min_procs' => 0,
@@ -73,6 +77,8 @@ final class ConfigurationTest extends TestCase
             'console_path' => '%kernel.project_dir%/bin/console',
             'must_match_all_receivers' => false,
             'pool_control_cache' => 'cache.app',
+            'busy_dir' => '%kernel.project_dir%/var/messenger-auto-scale',
+            'busy_file_prefix' => 'messenger-busy-',
             'pools' => [
                 'sales' => [
                     'receivers' => 'sales*',
@@ -84,6 +90,8 @@ final class ConfigurationTest extends TestCase
 
         yield 'worker command, options and extra keys' => [[
             'pool_control_cache' => 'cache.redis',
+            'busy_dir' => '%kernel.project_dir%/var/messenger-auto-scale',
+            'busy_file_prefix' => 'messenger-busy-',
             'pools' => ['p' => [
                 'receivers' => 'a',
                 'worker_command' => 'x:y',
@@ -95,6 +103,8 @@ final class ConfigurationTest extends TestCase
             'console_path' => '%kernel.project_dir%/bin/console',
             'must_match_all_receivers' => true,
             'pool_control_cache' => 'cache.redis',
+            'busy_dir' => '%kernel.project_dir%/var/messenger-auto-scale',
+            'busy_file_prefix' => 'messenger-busy-',
             'pools' => ['p' => [
                 'receivers' => 'a',
                 'worker_command' => 'x:y',

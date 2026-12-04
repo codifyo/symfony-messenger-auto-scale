@@ -48,6 +48,13 @@ final class CachePoolControl implements ActorPoolControl, WorkerPoolControl
         return $poolConfig instanceof PoolConfig ? $poolConfig : null;
     }
 
+    public function getHost(): ?string
+    {
+        $host = $this->get('host');
+
+        return \is_string($host) ? $host : null;
+    }
+
     public function shouldStop(): bool
     {
         return true === $this->get('should_stop') || true === $this->get('should_pause');
@@ -83,6 +90,7 @@ final class CachePoolControl implements ActorPoolControl, WorkerPoolControl
         $this->set('status', $poolStatus, false);
         $this->set('should_stop', false, false);
         $this->set('size_of_queues', $sizeOfQueues, false);
+        $this->set('host', (string) gethostname(), false);
         $this->cache->commit();
     }
 
@@ -99,7 +107,7 @@ final class CachePoolControl implements ActorPoolControl, WorkerPoolControl
         return $item->isHit() ? $item->get() : null;
     }
 
-    private function set(string $key, int|PoolConfig|bool|PoolStatus|null $value, bool $commit = true): void
+    private function set(string $key, int|string|PoolConfig|bool|PoolStatus|null $value, bool $commit = true): void
     {
         $item = $this->cache->getItem($this->key($key))->set($value);
 
