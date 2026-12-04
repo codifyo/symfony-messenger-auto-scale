@@ -1,0 +1,18 @@
+version: 2
+updates:
+  # Actions of the CI workflow.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns: ['*']
+
+  # Composer: only widens the constraints to new major versions (a library keeps its lowest supported versions).
+  - package-ecosystem: composer
+    directory: /
+    schedule:
+      interval: monthly
+    versioning-strategy: widen
+    open-pull-requests-limit: 5
