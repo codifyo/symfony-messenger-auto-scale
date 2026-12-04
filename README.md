@@ -14,14 +14,14 @@ into **pools**, and the supervisor starts and stops workers in each pool to foll
 
 ## Contents
 
-- [Requirements](#requirements) · [Installation](#installation) · [Quick start](#quick-start)
+- [Requirements](#requirements) · [Installation](#installation) · [Quick start](#quick-start) · [How it works](#how-it-works)
 - [Configuration reference](#configuration-reference)
 - [Receivers](#receivers)
 - [Scaling](#scaling)
 - [Workers](#workers)
 - [Graceful shutdown](#graceful-shutdown) · [Deployment](#deployment)
 - [Monitoring](#monitoring) · [Alerts](#alerts) · [Events](#events) · [Logs](#logs)
-- [Extension points](#extension-points)
+- [Extension points](#extension-points) · [Troubleshooting](#troubleshooting) · [Versioning](#versioning)
 - [Development](#development) · [Credits](#credits)
 
 ## Requirements
@@ -72,7 +72,48 @@ php bin/console messenger-auto-scale:consume
 Each second, the supervisor counts the pending messages of each pool and starts or stops `messenger:consume`
 processes for its receivers.
 
+## How it works
+
+```mermaid
+flowchart LR
+    subgraph host["Host"]
+        S["messenger-auto-scale:consume<br/>(supervisor)"]
+        W1["messenger:consume sales_high sales"]
+        W2["messenger:consume catalog"]
+        S -- "starts / stops (SIGTERM)" --> W1
+        S -- "starts / stops (SIGTERM)" --> W2
+    end
+    T[("Transports<br/>Redis, Doctrine, AMQP…")]
+    C[("Shared state<br/>pool_control_cache")]
+    CLI["pool:status · pool:pause · pool:config<br/>shutdown · drain-status · alert"]
+    S -- "counts the pending messages" --> T
+    W1 -- "consume" --> T
+    W2 -- "consume" --> T
+    S <-- "status, overrides,<br/>pause and shutdown requests" --> C
+    CLI <--> C
+```
+
+One supervisor runs per host. Each second, for each pool, it:
+
+1. counts the pending messages of the pool's receivers;
+2. reads the shared state: pause or restart requests, configuration overrides (`pool:config`);
+3. replaces the workers that died (with a growing delay when they crash right after starting);
+4. asks the pool's [scaler](#scaling) how many workers it needs, and starts or stops `messenger:consume` processes
+   (an idle worker is stopped first);
+5. at each heartbeat, saves the status of the pool in the shared state (read by `pool:status` and the alerts) and logs
+   it.
+
+When it receives SIGTERM or SIGINT (or a `messenger-auto-scale:shutdown` request), it sends SIGTERM to all its
+workers, which finish the message they are handling; the workers still running after the `stop_deadline` of their pool
+are killed, then the supervisor exits. See [Graceful shutdown](#graceful-shutdown).
+
+The console commands never talk to the supervisor directly: they read and write the shared state, a PSR-6 cache pool
+that the supervisor and the commands must share (`pool_control_cache`).
+
 ## Configuration reference
+
+`php bin/console config:dump-reference messenger_auto_scale` prints this reference, and
+`php bin/console debug:config messenger_auto_scale` your resolved configuration.
 
 ```yaml
 messenger_auto_scale:
@@ -479,8 +520,72 @@ scalers:
   default);
 - `RaiseAlerts` — alerts (autoconfigured, tag `messenger_auto_scale.raise_alerts`).
 
+In your tests, `PoolControl\InMemoryPoolControlFactory` keeps the state of the pools in memory (a single process:
+the supervisor and the commands must run in the same PHP process), e.g. in `config/services_test.yaml`:
+
+```yaml
+services:
+  Codifyo\SymfonyMessengerAutoScale\PoolControlFactory: '@Codifyo\SymfonyMessengerAutoScale\PoolControl\InMemoryPoolControlFactory'
+```
+
 The processed pools are available as services: `krak.messenger_auto_scale.supervisor_pool_configs`
 (`list<SupervisorPoolConfig>`) and `krak.messenger_auto_scale.receiver_to_pool_mapping` (receiver name → pool name).
+
+## Troubleshooting
+
+**A pool never runs more workers than its `min_procs`.**
+Its transports cannot count their messages (they do not implement `MessageCountAwareInterface`, like `sync://` or
+some custom transports): the supervisor logs a `pool_uncountable_receivers` warning at start. Use a transport that
+counts its messages (Redis, Doctrine, AMQP…), or set `min_procs`. Remember that the default scaler starts one worker
+per `message_rate` messages: with the default rate (100), 50 pending messages need a single worker.
+
+**`pool:status` shows `stopped` or `(stale)` while the supervisor runs.**
+The commands do not see the state written by the supervisor: they must share the same `pool_control_cache`. The
+default `cache.app` is a filesystem cache local to the host, whose namespace depends on the project directory and the
+environment: run the commands with the same `APP_ENV` in the same project, and use a shared backend (e.g. Redis) when
+they run on other hosts or containers. `(stale)` means that the supervisor did not update the pool for 3 heartbeats:
+it is stopped, blocked, or writing to another cache.
+
+**Workers keep restarting.**
+Each restart is logged (`pool_restart_proc`, with the exit code and signal of the worker). A worker dying less than 10
+seconds after its start is considered crashed: the next starts are delayed (up to 60 seconds), an error is logged from
+the 5th consecutive crash (`pool_restart_delayed`) and `messenger-auto-scale:alert` raises a `WorkersCrashingAlert`.
+Run the worker command by hand to see the error (`php bin/console messenger:consume <receivers> -vv`). A signal 9 often
+means that the worker was killed for lack of memory. Keep `--time-limit` and `--limit` high enough for the workers to
+live more than 10 seconds.
+
+**A deployment kills the workers in the middle of a message.**
+The process manager stopped waiting before the end of the `stop_deadline` (default timeouts: systemd 90 s,
+supervisord 10 s, Docker 10 s, Kubernetes 30 s), or it sent the signal to the workers directly. Generate its
+configuration with `messenger-auto-scale:setup`, or follow [Deployment](#deployment).
+
+**The workers run the old code after a deployment.**
+Like `messenger:consume`, the workers are long-running processes: restart the service (supervisor and workers), or
+`messenger-auto-scale:pool:restart` to only restart the workers (the supervisor then keeps its previous configuration).
+
+**"Some receivers were not matched by the pool config" when the container is compiled.**
+With `must_match_all_receivers` (the default), every receiver must belong to a pool: list it in a pool, add a pool
+with `receivers: "*"`, or disable the option. Failure transports are never matched by glob patterns (they would replay
+the failed messages continuously): list them explicitly to consume them.
+
+**SIGTERM or Ctrl+C does not stop the supervisor gracefully.**
+Signals are handled with `ext-pcntl`; without it (e.g. on Windows), stop the supervisor with
+`messenger-auto-scale:shutdown`, which works everywhere.
+
+## Versioning
+
+This bundle follows [Semantic Versioning](https://semver.org/): no backward compatibility break in minor and patch
+releases. The promise covers the configuration, the console commands and their options, the events and their
+properties, the `messenger_auto_scale_event` keys of the logs, and the public classes and interfaces, except those in
+the `Internal` namespace or marked `@internal`.
+
+- A feature is deprecated in a minor release (with a runtime deprecation and a note in [UPGRADE.md](UPGRADE.md)) and
+  removed in the next major release at the earliest.
+- The supported PHP and Symfony versions are those tested by the CI. The support of a version that reached its end of
+  life upstream may be dropped in a minor release: Composer keeps installing the previous release on it.
+- Bug fixes go to the latest minor release. Security issues: see [SECURITY.md](.github/SECURITY.md).
+
+The changes of each release are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Development
 
@@ -492,7 +597,8 @@ docker compose exec php composer phpstan   # PHPStan, level max
 docker compose exec php composer cs        # PHP-CS-Fixer (composer cs-fix to fix)
 ```
 
-The CI runs the tests on PHP 8.1 → 8.5 × Symfony 6.4 / 7.4 / 8 (and the lowest dependencies).
+The CI runs the tests on PHP 8.1 → 8.5 × Symfony 6.4 / 7.4 / 8 (and the lowest dependencies). Contributions are
+welcome: see [CONTRIBUTING.md](.github/CONTRIBUTING.md).
 
 ## Credits
 

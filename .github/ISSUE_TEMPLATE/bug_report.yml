@@ -1,0 +1,49 @@
+name: Bug report
+description: Something does not work as documented.
+labels: [bug]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What happens, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: The steps, commands and messages to reproduce it.
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Configuration
+      description: Your `messenger_auto_scale` configuration (`php bin/console debug:config messenger_auto_scale`) and the transports of the pools.
+      render: yaml
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The logs of the supervisor (channel `messenger_auto_scale`) and the output of `messenger-auto-scale:pool:status`.
+      render: text
+  - type: input
+    id: bundle-version
+    attributes:
+      label: Bundle version
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: PHP and Symfony versions
+      placeholder: PHP 8.4, Symfony 7.4
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, process manager (systemd, supervisord, Docker, Kubernetes…), transports, cache backend, whether ext-pcntl is installed.
