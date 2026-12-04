@@ -66,6 +66,42 @@ messenger_auto_scale:
 
   The error messages list the available receivers.
 
+#### Scalers (new, optional)
+
+The number of workers of a pool is computed by a scaler. Without `scalers`, nothing changes: the default scaler
+(`min-max` → `debounce` → `queue-size`) uses `min_procs`, `max_procs`, `message_rate`, `scale_up_threshold_seconds`
+and `scale_down_threshold_seconds` as before.
+
+A pool can configure its own chain instead, **outermost first** (each scaler adjusts the result of the next one; the
+last one computes the number of workers):
+
+```yaml
+messenger_auto_scale:
+  pools:
+    sales:
+      receivers: [sales]
+      scalers:
+        - { type: min-max, min_procs: 1, max_procs: 10 }
+        - { type: debounce, scale_up_threshold_seconds: 5, scale_down_threshold_seconds: 60 }
+        - { type: queue-unhandled, allow_queued_per_worker: 10 }
+```
+
+| Type | Role | Options |
+|---|---|---|
+| `queue-size` | computes: one worker per `message_rate` messages | `message_rate` (default 100) |
+| `queue-unhandled` | computes: +1 worker while the queues overflow, -1 when they are empty | `allow_queued` (fixed threshold), `allow_queued_per_worker` (threshold × workers), default 0 |
+| `min-max` | wraps: clips to bounds | `min_procs`, `max_procs` (default: no limit) |
+| `debounce` | wraps: applies a scale up/down only once needed for a while | `scale_up_threshold_seconds` (default 5), `scale_down_threshold_seconds` (default 60) |
+
+- `scalers` cannot be combined with the legacy keys above in the same pool.
+- The chains are validated when the container is compiled: known type, known and valid options, wrapping scalers
+  first and exactly one computing scaler last.
+- **Custom scalers**: implement `Codifyo\SymfonyMessengerAutoScale\AutoScale\AutoScalerFactory` (type, options
+  validation, creation) in a service; it is registered automatically and usable as `{ type: your-type }`.
+- The built-in scalers accept their options in the constructor (`QueueSizeMessageRateAutoScale($messageRate)`,
+  `MinMaxClipAutoScale($inner, $min, $max)`, `DebouncingAutoScale($inner, $up, $down)`); `null` keeps reading the
+  pool config as before.
+
 ### Console commands
 
 The commands are renamed; the old names remain as **deprecated aliases** (they print a warning and trigger a

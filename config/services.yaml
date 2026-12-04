@@ -17,6 +17,23 @@ services:
 
     Codifyo\SymfonyMessengerAutoScale\AutoScale: '@krak.messenger_auto_scale.auto_scale.default'
 
+    # Scalers chains ("scalers" option of a pool). Custom factories are registered by autoconfiguration.
+    Codifyo\SymfonyMessengerAutoScale\AutoScale\Factory\QueueSizeScalerFactory:
+        tags: [messenger_auto_scale.scaler_factory]
+
+    Codifyo\SymfonyMessengerAutoScale\AutoScale\Factory\QueueUnhandledScalerFactory:
+        tags: [messenger_auto_scale.scaler_factory]
+
+    Codifyo\SymfonyMessengerAutoScale\AutoScale\Factory\MinMaxScalerFactory:
+        tags: [messenger_auto_scale.scaler_factory]
+
+    Codifyo\SymfonyMessengerAutoScale\AutoScale\Factory\DebounceScalerFactory:
+        tags: [messenger_auto_scale.scaler_factory]
+
+    Codifyo\SymfonyMessengerAutoScale\AutoScale\AutoScalerChainBuilder:
+        arguments:
+            - !tagged_locator { tag: messenger_auto_scale.scaler_factory, default_index_method: getType }
+
     # Process manager factory
     Codifyo\SymfonyMessengerAutoScale\ProcessManager\SymfonyMessengerProcessManagerFactory:
         arguments:
@@ -55,6 +72,7 @@ services:
             - '@krak.messenger_auto_scale.supervisor_pool_configs'
             - '@Codifyo\SymfonyMessengerAutoScale\AutoScale'
             - '@?logger'
+            - '@Codifyo\SymfonyMessengerAutoScale\AutoScale\AutoScalerChainBuilder'
         tags:
             - { name: monolog.logger, channel: messenger_auto_scale }
 

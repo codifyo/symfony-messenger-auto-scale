@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Codifyo\SymfonyMessengerAutoScale;
 
+use Codifyo\SymfonyMessengerAutoScale\AutoScale\AutoScalerFactory;
 use Codifyo\SymfonyMessengerAutoScale\DependencyInjection\BuildSupervisorPoolConfigCompilerPass;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
@@ -25,6 +26,7 @@ class MessengerAutoScaleBundle extends AbstractBundle
         parent::build($container);
         $container->addCompilerPass(new BuildSupervisorPoolConfigCompilerPass());
         $container->registerForAutoconfiguration(RaiseAlerts::class)->addTag(self::TAG_RAISE_ALERTS);
+        $container->registerForAutoconfiguration(AutoScalerFactory::class)->addTag(AutoScalerFactory::TAG);
     }
 
     public function configure(DefinitionConfigurator $definition): void
@@ -62,6 +64,16 @@ class MessengerAutoScaleBundle extends AbstractBundle
                                 ->scalarPrototype()->end()
                             ->end()
                             ->integerNode('backed_up_alert_threshold')->end()
+                            ->arrayNode('scalers')
+                                ->info('Chain of scalers computing the number of workers, outermost first, e.g. [{type: min-max, max_procs: 10}, {type: queue-size}]. Replaces min_procs, max_procs, message_rate and scale_*_threshold_seconds.')
+                                ->arrayPrototype()
+                                    // The options depend on the type: they are validated by the scaler factories.
+                                    ->ignoreExtraKeys(false)
+                                    ->children()
+                                        ->scalarNode('type')->isRequired()->cannotBeEmpty()->end()
+                                    ->end()
+                                ->end()
+                            ->end()
                             ->variableNode('receivers')
                                 ->info('Receivers consumed by the pool: a glob pattern (e.g. "sales*") or a list of receiver names, in priority order.')
                                 ->isRequired()

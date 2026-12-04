@@ -122,6 +122,29 @@ final class PoolConfig implements \JsonSerializable
         return array_values(array_map(static fn (mixed $option): string => \is_scalar($option) ? (string) $option : '', $options));
     }
 
+    /**
+     * The "scalers" chain of the pool (type and resolved options of each scaler, outermost first), null when the pool
+     * uses the default scaler.
+     *
+     * @return list<array<string, mixed>>|null
+     */
+    public function scalers(): ?array
+    {
+        $scalers = $this->attributes['scalers'] ?? null;
+        if (!\is_array($scalers) || [] === $scalers) {
+            return null;
+        }
+
+        $chain = [];
+        foreach ($scalers as $scaler) {
+            if (\is_array($scaler)) {
+                $chain[] = array_combine(array_map(strval(...), array_keys($scaler)), array_values($scaler));
+            }
+        }
+
+        return $chain;
+    }
+
     /** Seconds between two heartbeats of the pool ("heartbeat_interval" option). */
     public function heartbeatInterval(): ?int
     {

@@ -6,13 +6,21 @@ namespace Codifyo\SymfonyMessengerAutoScale\AutoScale;
 
 use Codifyo\SymfonyMessengerAutoScale\AutoScale;
 
+/** Applies a scale up/down computed by the wrapped scaler only once it has been needed for a threshold duration. */
 final class DebouncingAutoScale implements AutoScale
 {
     public const SCALE_UP = 'up';
     public const SCALE_DOWN = 'down';
 
-    public function __construct(private readonly AutoScale $autoScale)
-    {
+    /**
+     * @param int|null $scaleUpThresholdSeconds   null to use the scale_up_threshold_seconds of the pool config
+     * @param int|null $scaleDownThresholdSeconds null to use the scale_down_threshold_seconds of the pool config
+     */
+    public function __construct(
+        private readonly AutoScale $autoScale,
+        private readonly ?int $scaleUpThresholdSeconds = null,
+        private readonly ?int $scaleDownThresholdSeconds = null,
+    ) {
     }
 
     public function __invoke(AutoScaleRequest $req): AutoScaleResponse
@@ -27,8 +35,8 @@ final class DebouncingAutoScale implements AutoScale
 
         // number of seconds for a scale event to be active before allowing scale event
         $scaleThreshold = self::SCALE_UP === $scaleDirection
-            ? $req->poolConfig()->scaleUpThresholdSeconds()
-            : $req->poolConfig()->scaleDownThresholdSeconds();
+            ? $this->scaleUpThresholdSeconds ?? $req->poolConfig()->scaleUpThresholdSeconds()
+            : $this->scaleDownThresholdSeconds ?? $req->poolConfig()->scaleDownThresholdSeconds();
 
         [$timeSinceNeededScale, $scaleDirectionSinceNeededScale] = $this->debounceSinceNeededScale($req);
 

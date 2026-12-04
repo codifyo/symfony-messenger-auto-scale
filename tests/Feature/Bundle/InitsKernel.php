@@ -60,4 +60,17 @@ trait InitsKernel
         $this->kernel?->shutdown();
         $this->kernel = null;
     }
+
+    /** Writes the messenger_auto_scale configuration to a file, named after its content. */
+    private function writeAutoScaleConfig(string $autoScaleConfig): string
+    {
+        $yaml = "messenger_auto_scale:\n".preg_replace('/^/m', '  ', $autoScaleConfig)."\n";
+        $path = sys_get_temp_dir().'/codifyo-messenger-auto-scale-tests/config/auto-scale-'.md5($yaml).'.yaml';
+        if (!is_dir(\dirname($path))) {
+            mkdir(\dirname($path), 0777, true);
+        }
+        file_put_contents($path, $yaml);
+
+        return $path;
+    }
 }
