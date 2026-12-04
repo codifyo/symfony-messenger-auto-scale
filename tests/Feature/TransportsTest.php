@@ -74,7 +74,10 @@ final class TransportsTest extends TestCase
         foreach ($messageCounts as $poolName => $messageCount) {
             self::assertTrue($messageCount->canCountMessages(), \sprintf('The %s transport should count its messages.', $transport));
         }
-        self::assertSame(['default' => 1, 'sales' => 2], array_map(static fn (AggregatingReceiverMessageCount $count): int => $count->getMessageCount(), $messageCounts));
+        $countMessages = static fn (): array => array_map(static fn (AggregatingReceiverMessageCount $count): int => $count->getMessageCount(), $messageCounts);
+        // RabbitMQ publishes asynchronously: the message count of a queue can lag behind for a moment.
+        self::waitUntil(static fn (): bool => ['default' => 1, 'sales' => 2] === $countMessages());
+        self::assertSame(['default' => 1, 'sales' => 2], $countMessages());
 
         $this->supervisor = new Process(
             [\PHP_BINARY, __DIR__.'/Fixtures/console', 'messenger-auto-scale:consume'],
