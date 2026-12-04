@@ -17,7 +17,7 @@ use Symfony\Component\Yaml\Yaml;
 
 /**
  * Characterization test: the expected values are the output of the original krak/schema based
- * configuration for the same input, plus the new "pool_control_cache" option.
+ * configuration for the same input, plus the new "pool_control_cache" option and the new "scalers" option of the pools.
  */
 final class ConfigurationTest extends TestCase
 {
@@ -55,6 +55,7 @@ final class ConfigurationTest extends TestCase
                     'receivers' => 'sales*',
                     'heartbeat_interval' => 5,
                     'worker_command_options' => [],
+                    'scalers' => [],
                 ],
                 'default' => [
                     'min_procs' => 0,
@@ -63,6 +64,7 @@ final class ConfigurationTest extends TestCase
                     'receivers' => '*',
                     'heartbeat_interval' => 10,
                     'worker_command_options' => [],
+                    'scalers' => [],
                 ],
             ],
         ]];
@@ -75,6 +77,7 @@ final class ConfigurationTest extends TestCase
                 'sales' => [
                     'receivers' => 'sales*',
                     'worker_command_options' => [],
+                    'scalers' => [],
                 ],
             ],
         ]];
@@ -85,6 +88,7 @@ final class ConfigurationTest extends TestCase
                 'receivers' => 'a',
                 'worker_command' => 'x:y',
                 'worker_command_options' => ['--a', '--b=1'],
+                'scalers' => [],
                 'extra' => ['k' => 1],
             ]],
         ], [
@@ -95,6 +99,7 @@ final class ConfigurationTest extends TestCase
                 'receivers' => 'a',
                 'worker_command' => 'x:y',
                 'worker_command_options' => ['--a', '--b=1'],
+                'scalers' => [],
                 'extra' => ['k' => 1],
             ]],
         ]];

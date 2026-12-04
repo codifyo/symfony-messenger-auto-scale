@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Codifyo\SymfonyMessengerAutoScale;
 
+use Codifyo\SymfonyMessengerAutoScale\AutoScale\AutoScalerChainBuilder;
 use Codifyo\SymfonyMessengerAutoScale\AutoScale\DebouncingAutoScale;
 use Codifyo\SymfonyMessengerAutoScale\AutoScale\MinMaxClipAutoScale;
 use Codifyo\SymfonyMessengerAutoScale\AutoScale\QueueSizeMessageRateAutoScale;
@@ -33,6 +34,7 @@ final class Supervisor
         array $supervisorPoolConfigs,
         ?AutoScale $autoScale = null,
         ?LoggerInterface $logger = null,
+        private readonly ?AutoScalerChainBuilder $autoScalerChainBuilder = null,
     ) {
         $this->supervisorPoolConfigs = $this->assertUniquePoolNames($supervisorPoolConfigs);
         $this->autoScale = $autoScale ?? self::defaultAutoScale();
@@ -96,6 +98,21 @@ final class Supervisor
         throw new \RuntimeException('The pool names must be unique across all pool configurations.');
     }
 
+    /** The "scalers" chain of the pool when configured, else the default scaler. */
+    private function createAutoScale(SupervisorPoolConfig $config): AutoScale
+    {
+        $scalers = $config->poolConfig()->scalers();
+        if (null === $scalers) {
+            return $this->autoScale;
+        }
+
+        if (null === $this->autoScalerChainBuilder) {
+            throw new \LogicException(\sprintf('The pool "%s" configures scalers: the supervisor needs an AutoScalerChainBuilder.', $config->name()));
+        }
+
+        return $this->autoScalerChainBuilder->build($scalers);
+    }
+
     /**
      * @param list<SupervisorPoolConfig> $supervisorPoolConfigs
      *
@@ -108,7 +125,7 @@ final class Supervisor
             AggregatingReceiverMessageCount::createFromReceiverIds($config->receiverIds(), $this->receiversById),
             $this->poolControlFactory->createForWorker($config->name()),
             $this->processManagerFactory->createFromSupervisorPoolConfig($config),
-            $this->autoScale,
+            $this->createAutoScale($config),
             $this->logger,
             $config->poolConfig()
         ), $supervisorPoolConfigs);

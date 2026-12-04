@@ -22,7 +22,13 @@ final class BuildSupervisorPoolConfigCompilerPass implements CompilerPassInterfa
     public function process(ContainerBuilder $container): void
     {
         [$receiverNames, $receiversWithPriorityOption] = $this->findReceiverNamesSortedByPriorityAndPosition($container);
-        $supervisorPoolConfigs = $this->buildSupervisorPoolConfigs($this->getBundleConfig($container), $receiverNames, $receiversWithPriorityOption);
+        $config = $this->getBundleConfig($container);
+        $scalersConfigResolver = ScalersConfigResolver::fromContainer($container);
+        foreach ($config['pools'] as $poolName => $rawPool) {
+            $config['pools'][$poolName] = $scalersConfigResolver->resolvePool((string) $poolName, $rawPool);
+        }
+
+        $supervisorPoolConfigs = $this->buildSupervisorPoolConfigs($config, $receiverNames, $receiversWithPriorityOption);
         $this->registerMappedPoolConfigData($container, $supervisorPoolConfigs);
         $container->setParameter('messenger_auto_scale.receiver_names', $receiverNames);
     }

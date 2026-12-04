@@ -31,7 +31,7 @@ final class ReceiversTest extends TestCase
     #[Test]
     public function assigns_the_receivers_to_the_pools(string $messengerConfig, string $autoScaleConfig, array $expectedReceiversByPool): void
     {
-        $this->given_the_kernel_is_booted_with_config_resources([$messengerConfig, $this->writeConfig($autoScaleConfig)]);
+        $this->given_the_kernel_is_booted_with_config_resources([$messengerConfig, $this->writeAutoScaleConfig($autoScaleConfig)]);
 
         $receiversByPool = [];
         foreach ($this->getService(RequiresSupervisorPoolConfigs::class, RequiresSupervisorPoolConfigs::class)->poolConfigs as $poolConfig) {
@@ -77,7 +77,7 @@ final class ReceiversTest extends TestCase
     public function deprecates_the_transport_priority_option_with_a_glob(): void
     {
         // A unique configuration, so that the container is compiled by this test.
-        $deprecations = $this->bootAndCollectDeprecations([self::MESSENGER_CONFIG_WITH_PRIORITY, $this->writeConfig(<<<YAML
+        $deprecations = $this->bootAndCollectDeprecations([self::MESSENGER_CONFIG_WITH_PRIORITY, $this->writeAutoScaleConfig(<<<YAML
             # Compiled at {$this->uniqueId()}
             pools:
               catalog: { receivers: "catalog*" }
@@ -92,7 +92,7 @@ final class ReceiversTest extends TestCase
     #[Test]
     public function does_not_deprecate_the_transport_priority_option_with_a_list(): void
     {
-        $deprecations = $this->bootAndCollectDeprecations([self::MESSENGER_CONFIG_WITH_PRIORITY, $this->writeConfig(<<<YAML
+        $deprecations = $this->bootAndCollectDeprecations([self::MESSENGER_CONFIG_WITH_PRIORITY, $this->writeAutoScaleConfig(<<<YAML
             # Compiled at {$this->uniqueId()}
             pools:
               catalog: { receivers: [catalog_highest, catalog_high, catalog, catalog_low] }
@@ -107,7 +107,7 @@ final class ReceiversTest extends TestCase
     public function rejects_invalid_receivers(string $autoScaleConfig, string $expectedException, string $expectedMessage): void
     {
         try {
-            $this->given_the_kernel_is_booted_with_config_resources([self::MESSENGER_CONFIG, $this->writeConfig($autoScaleConfig)]);
+            $this->given_the_kernel_is_booted_with_config_resources([self::MESSENGER_CONFIG, $this->writeAutoScaleConfig($autoScaleConfig)]);
             $this->fail('The kernel should not boot.');
         } catch (\Exception $exception) {
             $this->assertInstanceOf($expectedException, $exception);
@@ -184,18 +184,5 @@ final class ReceiversTest extends TestCase
     private function uniqueId(): string
     {
         return bin2hex(random_bytes(8));
-    }
-
-    /** Writes the messenger_auto_scale configuration to a file, named after its content. */
-    private function writeConfig(string $autoScaleConfig): string
-    {
-        $yaml = "messenger_auto_scale:\n".preg_replace('/^/m', '  ', $autoScaleConfig)."\n";
-        $path = sys_get_temp_dir().'/codifyo-messenger-auto-scale-tests/config/auto-scale-'.md5($yaml).'.yaml';
-        if (!is_dir(\dirname($path))) {
-            mkdir(\dirname($path), 0777, true);
-        }
-        file_put_contents($path, $yaml);
-
-        return $path;
     }
 }
