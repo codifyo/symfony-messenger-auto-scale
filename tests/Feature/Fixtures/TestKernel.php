@@ -25,11 +25,27 @@ final class TestKernel extends Kernel
         parent::__construct('test', true);
     }
 
-    /** Config used by the fixture console (supervisor and workers spawned by the tests). */
+    /** Environment variable selecting the transport of the fixture console: redis (default), doctrine or amqp. */
+    public const TRANSPORT_ENV = 'MESSENGER_AUTO_SCALE_TEST_TRANSPORT';
+
+    /** Config used by the fixture console (supervisor and workers spawned by the tests, which inherit its env). */
     public static function withDefaultConfig(): self
     {
+        $transport = getenv(self::TRANSPORT_ENV);
+
+        return self::forTransport(\is_string($transport) && '' !== $transport ? $transport : 'redis');
+    }
+
+    /** The default receivers and pools, on the given transport: redis, doctrine or amqp. */
+    public static function forTransport(string $transport): self
+    {
         return new self([
-            __DIR__.'/messenger-config.yaml',
+            match ($transport) {
+                'redis' => __DIR__.'/messenger-config.yaml',
+                'doctrine' => __DIR__.'/messenger-config-doctrine.php',
+                'amqp' => __DIR__.'/messenger-config-amqp.php',
+                default => throw new \InvalidArgumentException(\sprintf('Unknown test transport "%s".', $transport)),
+            },
             __DIR__.'/auto-scale-config.yaml',
         ]);
     }
