@@ -164,6 +164,11 @@ final class ReceiversTest extends TestCase
             pools:
               sales: { receivers: { first: sales } }
             YAML, InvalidConfigurationException::class, 'The receivers of a pool must be a non-empty glob pattern or a non-empty list of receiver names'];
+
+        yield 'invalid name of environment variable' => [<<<'YAML'
+            pools:
+              sales: { receivers: "*", env: { "APP-WORKER": "1" } }
+            YAML, InvalidConfigurationException::class, 'The names of the environment variables of the workers must only contain letters, digits and underscores'];
     }
 
     /**

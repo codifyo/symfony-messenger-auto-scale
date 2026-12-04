@@ -16,9 +16,14 @@ final class SymfonyProcessProcessManager implements ProcessManager
     private const SIGTERM = 15;
     private const SIGKILL = 9;
 
-    /** @param list<string> $cmd */
-    public function __construct(private readonly array $cmd)
-    {
+    /**
+     * @param list<string>          $cmd the command line of the workers
+     * @param array<string, string> $env environment variables of the workers, added to those of the supervisor
+     */
+    public function __construct(
+        private readonly array $cmd,
+        private readonly array $env = [],
+    ) {
     }
 
     /** @return list<string> the command line of the workers */
@@ -27,9 +32,15 @@ final class SymfonyProcessProcessManager implements ProcessManager
         return $this->cmd;
     }
 
+    /** @return array<string, string> the environment variables added to those of the supervisor */
+    public function getEnv(): array
+    {
+        return $this->env;
+    }
+
     public function createProcess(): Process
     {
-        $proc = new Process($this->cmd);
+        $proc = new Process($this->cmd, null, [] === $this->env ? null : $this->env);
         $proc->setTimeout(null)
             ->disableOutput()
             ->start();

@@ -35,6 +35,9 @@ See [UPGRADE.md](UPGRADE.md) to migrate.
 - Events dispatched by the supervisor (PSR-14), e.g. for metrics: `PoolScaledEvent`, `WorkerRestartedEvent`,
   `WorkerRestartsDelayedEvent`, `WorkerForceKilledEvent`, `PoolStoppedEvent`.
 - Warning (`pool_uncountable_receivers`) when none of the receivers of a pool can count its messages.
+- `php_options` and `env` pool options: PHP options and environment variables of the workers.
+- `messenger-auto-scale:setup systemd|supervisord` command: generates the service configuration of the supervisor,
+  with a stop timeout matching the `stop_deadline` of the pools (printed, or written with `--output`).
 - Clear configuration errors at compile time (receivers, scalers).
 - `ext-pcntl` is optional (Ctrl+C handled on Windows), workers are started with the PHP binary of the supervisor.
 

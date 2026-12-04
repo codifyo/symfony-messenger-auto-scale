@@ -106,6 +106,8 @@ messenger_auto_scale:
 
       worker_command: messenger:consume
       worker_command_options: ['--memory-limit=128M', '--time-limit=3600']
+      php_options: ['-d', 'memory_limit=512M']  # options of the PHP binary running the workers
+      env: { APP_WORKER_POOL: sales }        # environment variables of the workers (added to the supervisor's)
 
       stop_deadline: ~                 # seconds before killing busy workers when stopping; ~ = wait indefinitely
       heartbeat_interval: 60           # seconds between two heartbeats (status update + log)
@@ -203,13 +205,15 @@ first and exactly one computing scaler last. See [Extension points](#extension-p
 Each worker is started as:
 
 ```
-<PHP binary of the supervisor> <console_path> <worker_command> <worker_command_options…> <receivers…>
+<PHP binary of the supervisor> <php_options…> <console_path> <worker_command> <worker_command_options…> <receivers…>
 ```
 
-e.g. `/usr/bin/php /app/bin/console messenger:consume --memory-limit=128M sales_high sales`. Use
+with the environment variables of the supervisor, plus the `env` of the pool, e.g.
+`/usr/bin/php -d memory_limit=512M /app/bin/console messenger:consume --memory-limit=128M sales_high sales`. Use
 `worker_command_options` for the [`messenger:consume` options](https://symfony.com/doc/current/messenger.html#consuming-messages-running-the-worker)
 (`--memory-limit`, `--time-limit`, `--limit`…): a worker that exits is restarted by the supervisor, with a warning log
-telling its exit code and signal.
+telling its exit code and signal. Use `php_options` for the PHP settings of the workers of a pool (`-d memory_limit=…`,
+`-d opcache.enable_cli=1`…) and `env` for their environment variables (names: letters, digits and underscores).
 
 A worker that dies less than 10 seconds after its start **crashed** (bad configuration, unreachable database…). After
 the first crash, the pool waits 1, 2, 4… up to 60 seconds before starting workers again, instead of restarting them
@@ -253,6 +257,20 @@ answer is about the current machine/container.
 
 Run `messenger-auto-scale:consume` under a process manager, and give it **a stop timeout at least as long as your
 `stop_deadline`** (otherwise the process manager kills everything first).
+
+**Generate the configuration** of systemd or supervisord for your application: the stop timeout is the longest
+`stop_deadline` of your pools plus 30 seconds (infinite when a pool waits indefinitely). It prints the configuration,
+or writes it with `--output`, and never installs anything; the installation steps are printed on the error output.
+
+```bash
+php bin/console messenger-auto-scale:setup systemd --user=www-data --app-env=prod
+php bin/console messenger-auto-scale:setup systemd --user=www-data --output=/etc/systemd/system/messenger-auto-scale.service
+php bin/console messenger-auto-scale:setup supervisord --output=/etc/supervisor/conf.d/messenger-auto-scale.conf
+```
+
+Options: `--name` (of the service or program), `--user` (default: the current user), `--php` (default: the PHP
+binary running the command), `--app-env` (default: the current environment), `--force` (overwrite the `--output`
+file). Regenerate it when you change the stop deadlines. The essential settings, if you write it yourself:
 
 **supervisord**
 
