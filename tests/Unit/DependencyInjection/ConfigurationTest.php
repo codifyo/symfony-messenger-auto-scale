@@ -59,6 +59,8 @@ final class ConfigurationTest extends TestCase
                     'receivers' => 'sales*',
                     'heartbeat_interval' => 5,
                     'worker_command_options' => [],
+                    'php_options' => [],
+                    'env' => [],
                     'scalers' => [],
                 ],
                 'default' => [
@@ -68,6 +70,8 @@ final class ConfigurationTest extends TestCase
                     'receivers' => '*',
                     'heartbeat_interval' => 10,
                     'worker_command_options' => [],
+                    'php_options' => [],
+                    'env' => [],
                     'scalers' => [],
                 ],
             ],
@@ -83,6 +87,8 @@ final class ConfigurationTest extends TestCase
                 'sales' => [
                     'receivers' => 'sales*',
                     'worker_command_options' => [],
+                    'php_options' => [],
+                    'env' => [],
                     'scalers' => [],
                 ],
             ],
@@ -111,6 +117,8 @@ final class ConfigurationTest extends TestCase
                 'worker_command_options' => ['--a', '--b=1'],
                 'scalers' => [],
                 'extra' => ['k' => 1],
+                'php_options' => [],
+                'env' => [],
             ]],
         ]];
     }

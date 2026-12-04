@@ -138,6 +138,15 @@ services:
         tags:
             - { name: console.command, command: 'messenger-auto-scale:drain-status' }
 
+    Codifyo\SymfonyMessengerAutoScale\Command\SetupCommand:
+        arguments:
+            - '@krak.messenger_auto_scale.supervisor_pool_configs'
+            - '%messenger_auto_scale.console_path%'
+            - '%kernel.project_dir%'
+            - '%kernel.environment%'
+        tags:
+            - { name: console.command, command: 'messenger-auto-scale:setup' }
+
     Codifyo\SymfonyMessengerAutoScale\Command\AlertCommand:
         arguments:
             - '@Codifyo\SymfonyMessengerAutoScale\RaiseAlerts'

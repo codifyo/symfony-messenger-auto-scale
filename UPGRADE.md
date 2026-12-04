@@ -122,7 +122,8 @@ cron…):
 | `krak:auto-scale:pool:restart` | `messenger-auto-scale:pool:restart` |
 
 New commands: `messenger-auto-scale:pool:config` (change the configuration of a pool while it runs),
-`messenger-auto-scale:shutdown` and `messenger-auto-scale:drain-status` (see [Graceful shutdown](#graceful-shutdown-new)).
+`messenger-auto-scale:shutdown` and `messenger-auto-scale:drain-status` (see [Graceful shutdown](#graceful-shutdown-new)),
+`messenger-auto-scale:setup` (generates the systemd or supervisord configuration of the supervisor).
 
 ### Workers and signals
 

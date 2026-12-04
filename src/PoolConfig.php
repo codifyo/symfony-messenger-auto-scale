@@ -139,6 +139,45 @@ final class PoolConfig implements \JsonSerializable
     }
 
     /**
+     * Options of the PHP binary running the workers ("php_options" option), e.g. ["-d", "memory_limit=512M"].
+     *
+     * @return list<string>
+     */
+    public function phpOptions(): array
+    {
+        $options = $this->attributes['php_options'] ?? null;
+        if (!\is_array($options)) {
+            return [];
+        }
+
+        return array_values(array_map(static fn (mixed $option): string => \is_scalar($option) ? (string) $option : '', $options));
+    }
+
+    /**
+     * Environment variables of the workers ("env" option), added to those of the supervisor.
+     *
+     * @return array<string, string>
+     */
+    public function env(): array
+    {
+        $env = $this->attributes['env'] ?? null;
+        if (!\is_array($env)) {
+            return [];
+        }
+
+        $variables = [];
+        foreach ($env as $name => $value) {
+            $variables[(string) $name] = match (true) {
+                \is_bool($value) => $value ? '1' : '0',
+                \is_scalar($value) => (string) $value,
+                default => '',
+            };
+        }
+
+        return $variables;
+    }
+
+    /**
      * The "scalers" chain of the pool (type and resolved options of each scaler, outermost first), null when the pool
      * uses the default scaler.
      *

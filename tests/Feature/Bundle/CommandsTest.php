@@ -199,6 +199,22 @@ final class CommandsTest extends TestCase
     }
 
     #[Test]
+    public function setup_prints_the_service_configuration_of_the_application(): void
+    {
+        $tester = new ApplicationTester($this->createApplication());
+
+        $tester->run(['command' => 'messenger-auto-scale:setup', 'type' => 'systemd', '--user' => 'www-data']);
+
+        self::assertSame(0, $tester->getStatusCode());
+        $unit = $tester->getDisplay();
+        self::assertStringContainsString("\nUser=www-data\n", $unit);
+        self::assertStringContainsString('messenger-auto-scale:consume --no-interaction', $unit);
+        self::assertStringContainsString("\nEnvironment=APP_ENV=test\n", $unit);
+        // The pools of the fixture have no stop_deadline: they wait indefinitely.
+        self::assertStringContainsString("\nTimeoutStopSec=infinity\n", $unit);
+    }
+
+    #[Test]
     public function shutdown_requests_the_supervisors_to_stop(): void
     {
         $tester = new ApplicationTester($this->createApplication());
