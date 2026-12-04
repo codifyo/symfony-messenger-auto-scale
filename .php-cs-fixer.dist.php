@@ -10,7 +10,6 @@ $finder = (new PhpCsFixer\Finder())
     ->append([
         __DIR__.'/tests/Feature/Fixtures/console',
         __FILE__,
-        __DIR__.'/rector.php',
     ]);
 
 return (new PhpCsFixer\Config())

@@ -23,7 +23,6 @@ jobs:
         check:
           - { name: 'PHPStan', run: 'vendor/bin/phpstan analyse --no-progress --memory-limit=1G' }
           - { name: 'Coding standards', run: 'vendor/bin/php-cs-fixer fix --dry-run --diff --show-progress=none' }
-          - { name: 'Rector', run: 'vendor/bin/rector process --dry-run --no-progress-bar' }
 
     steps:
       - name: Checkout
