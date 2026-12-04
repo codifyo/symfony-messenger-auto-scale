@@ -32,6 +32,18 @@ final class AggregatingReceiverMessageCount implements MessageCountAwareInterfac
         }, $receiverIds));
     }
 
+    /** Whether at least one of the receivers can count its messages (MessageCountAwareInterface). */
+    public function canCountMessages(): bool
+    {
+        foreach ($this->receivers as $receiver) {
+            if ($receiver instanceof MessageCountAwareInterface) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function getMessageCount(): int
     {
         return array_reduce(

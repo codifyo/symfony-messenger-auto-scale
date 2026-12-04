@@ -16,6 +16,7 @@ final class InMemoryPoolControl implements ActorPoolControl, WorkerPoolControl
     private ?int $sizeOfQueues = null;
     private ?string $host = null;
     private ?float $lastUpdateTime = null;
+    private int $crashStreak = 0;
 
     public function __construct(private ?PoolConfig $poolConfig = null)
     {
@@ -48,6 +49,16 @@ final class InMemoryPoolControl implements ActorPoolControl, WorkerPoolControl
     public function getLastUpdateTime(): ?float
     {
         return $this->lastUpdateTime;
+    }
+
+    public function getCrashStreak(): int
+    {
+        return $this->crashStreak;
+    }
+
+    public function updateCrashStreak(int $crashStreak): void
+    {
+        $this->crashStreak = $crashStreak;
     }
 
     public function getPoolConfig(): ?PoolConfig

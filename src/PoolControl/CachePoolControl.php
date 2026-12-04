@@ -62,6 +62,18 @@ final class CachePoolControl implements ActorPoolControl, WorkerPoolControl
         return \is_float($updatedAt) || \is_int($updatedAt) ? (float) $updatedAt : null;
     }
 
+    public function getCrashStreak(): int
+    {
+        $crashStreak = $this->get('crash_streak');
+
+        return \is_int($crashStreak) ? $crashStreak : 0;
+    }
+
+    public function updateCrashStreak(int $crashStreak): void
+    {
+        $this->set('crash_streak', $crashStreak);
+    }
+
     public function shouldStop(): bool
     {
         return true === $this->get('should_stop') || true === $this->get('should_pause');

@@ -121,6 +121,9 @@ cron…):
 | `krak:auto-scale:pool:resume` | `messenger-auto-scale:pool:resume` |
 | `krak:auto-scale:pool:restart` | `messenger-auto-scale:pool:restart` |
 
+New commands: `messenger-auto-scale:pool:config` (change the configuration of a pool while it runs),
+`messenger-auto-scale:shutdown` and `messenger-auto-scale:drain-status` (see [Graceful shutdown](#graceful-shutdown-new)).
+
 ### Workers and signals
 
 - The workers are started with the PHP binary of the supervisor: `php bin/console messenger:consume …` instead of
@@ -166,7 +169,8 @@ killing it, even in the middle of a message).
 
 A worker dying less than 10 seconds after its start is considered crashed. After the first crash, the pool waits 1, 2,
 4… up to 60 seconds before starting workers again (krak restarted them every second, in a loop); from the 5th
-consecutive crash, an error is logged (`pool_restart_delayed`).
+consecutive crash, an error is logged (`pool_restart_delayed`) and `messenger-auto-scale:alert` raises a
+`WorkersCrashingAlert`.
 
 ### Logs
 
@@ -204,9 +208,12 @@ Only relevant if your code uses the classes of the bundle (custom auto scale, po
   `getTerminationDetails(mixed $processRef): ProcessManager\TerminationDetails`, plus
   `terminateProcess(mixed $processRef): void` (graceful, non-blocking) and `forceKillProcess(mixed $processRef): void`.
 - **`PoolControl`** gets `getHost(): ?string` (host of the supervisor that last updated the pool) and
-  `getLastUpdateTime(): ?float`; `PoolControl\PoolHealth::isStale()` tells whether the state of a pool is stale.
+  `getLastUpdateTime(): ?float` and `getCrashStreak(): int`, `PoolControl\WorkerPoolControl` gets
+  `updateCrashStreak(int)`; `PoolControl\PoolHealth::isStale()` tells whether the state of a pool is stale. Custom
+  pool controls must implement them.
 - **`Supervisor`** and **`WorkerPool`** take optional collaborators for the new features (`BusyWorkerManager`,
-  `SupervisorControl`); `WorkerPool::stop()` is complemented by `beginStop()` / `awaitStopped()`.
+  `SupervisorControl`, PSR-14 `EventDispatcherInterface`); `WorkerPool::stop()` is complemented by `beginStop()` /
+  `awaitStopped()`.
 - **`EventLogger::logEvent()`** takes an optional log level (default `info`).
 - **`ProcessManager\MockProcessManager`** was a test helper and is no longer part of the package.
 - **`EventLogger`** no longer extends `Psr\Log\AbstractLogger` (incompatible with psr/log 2 and 3): it wraps a logger.

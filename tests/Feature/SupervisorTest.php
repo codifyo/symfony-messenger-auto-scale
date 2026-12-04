@@ -15,6 +15,9 @@ use Codifyo\SymfonyMessengerAutoScale\Tests\Feature\ProcessManager\MockProcessMa
 use Codifyo\SymfonyMessengerAutoScale\Tests\TestLogger;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LogLevel;
+use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Transport\Receiver\ReceiverInterface;
 
 final class SupervisorTest extends TestCase
 {
@@ -53,6 +56,49 @@ final class SupervisorTest extends TestCase
 
         $this->assertSame(2, $this->countScaleUps($logger), 'The pool should have started 2 workers.');
         $this->assertSame([], $processManager->getProcs(), 'All the workers should have been stopped.');
+    }
+
+    #[Test]
+    public function warns_when_no_receiver_of_a_pool_can_count_its_messages(): void
+    {
+        $logger = new TestLogger();
+        $uncountable = new class implements ReceiverInterface {
+            public function get(): iterable
+            {
+                return [];
+            }
+
+            public function ack(Envelope $envelope): void
+            {
+            }
+
+            public function reject(Envelope $envelope): void
+            {
+            }
+        };
+
+        $supervisor = new Supervisor(
+            $this->createProcessManagerFactory(new MockProcessManager()),
+            new FailingPoolControl(failOnManageNumber: 1),
+            new ArrayContainer(['sales' => new StaticGetMessageCount(), 'sync' => $uncountable]),
+            [
+                new SupervisorPoolConfig('sales', new PoolConfig(), ['sales']),
+                new SupervisorPoolConfig('sync', new PoolConfig(), ['sync']),
+            ],
+            null,
+            $logger,
+        );
+
+        try {
+            $supervisor->run();
+        } catch (\RuntimeException) {
+            // The failing pool control stops the supervisor at the first iteration.
+        }
+
+        $warnings = array_values(array_filter($logger->records, static fn (array $record): bool => 'pool_uncountable_receivers' === ($record['context']['messenger_auto_scale_event'] ?? null)));
+        $this->assertCount(1, $warnings);
+        $this->assertSame('sync', $warnings[0]['context']['pool']);
+        $this->assertSame(LogLevel::WARNING, $warnings[0]['level']);
     }
 
     #[Test]

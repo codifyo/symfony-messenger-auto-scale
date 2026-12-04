@@ -14,7 +14,9 @@ use PHPUnit\Framework\TestCase;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\Container\ContainerInterface;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Component\Console\Exception\InvalidOptionException;
 use Symfony\Component\Console\Tester\ApplicationTester;
+use Symfony\Component\Console\Tester\CommandTester;
 
 final class CommandsTest extends TestCase
 {
@@ -153,6 +155,47 @@ final class CommandsTest extends TestCase
         $tester->run(['command' => $name]);
 
         return $tester;
+    }
+
+    #[Test]
+    public function pool_config_overrides_the_configuration_of_a_pool_until_reset(): void
+    {
+        $tester = new ApplicationTester($this->createApplication());
+
+        $tester->run(['command' => 'messenger-auto-scale:pool:config']);
+        self::assertSame(0, $tester->getStatusCode());
+        self::assertMatchesRegularExpression('/catalog\s*\|\s*none\s*\|\s*none\s*\|\s*100\s*\|\s*5s\s*\|\s*60s\s*\|\s*no\s*\|/', $tester->getDisplay());
+
+        $tester->run(['command' => 'messenger-auto-scale:pool:config', 'names' => ['catalog'], '--max-procs' => '10', '--message-rate' => '50', '--scale-down-threshold' => '30']);
+        self::assertSame(0, $tester->getStatusCode());
+        self::assertMatchesRegularExpression('/catalog\s*\|\s*none\s*\|\s*10\s*\|\s*50\s*\|\s*5s\s*\|\s*30s\s*\|\s*yes\s*\|/', $tester->getDisplay());
+
+        // The override is kept and can be completed.
+        $tester->run(['command' => 'messenger-auto-scale:pool:config', '--min-procs' => '2', '--max-procs' => 'none']);
+        self::assertMatchesRegularExpression('/catalog\s*\|\s*2\s*\|\s*none\s*\|\s*50\s*\|\s*5s\s*\|\s*30s\s*\|\s*yes\s*\|/', $tester->getDisplay());
+
+        $tester->run(['command' => 'messenger-auto-scale:pool:config', '--reset' => true]);
+        self::assertMatchesRegularExpression('/catalog\s*\|\s*none\s*\|\s*none\s*\|\s*100\s*\|\s*5s\s*\|\s*60s\s*\|\s*no\s*\|/', $tester->getDisplay());
+    }
+
+    #[Test]
+    public function pool_config_rejects_invalid_values(): void
+    {
+        // Executed directly: the error is thrown instead of being logged by the console application.
+        $tester = new CommandTester($this->createApplication()->find('messenger-auto-scale:pool:config'));
+
+        foreach ([
+            [['--message-rate' => '0'], 'The --message-rate option must be a positive integer, "0" given.'],
+            [['--max-procs' => 'many'], 'The --max-procs option must be a non-negative integer or "none", "many" given.'],
+            [['--reset' => true, '--max-procs' => '3'], 'The --reset option cannot be combined with other options.'],
+        ] as [$options, $expectedMessage]) {
+            try {
+                $tester->execute($options);
+                self::fail('The options should be rejected: '.json_encode($options));
+            } catch (InvalidOptionException $exception) {
+                self::assertSame($expectedMessage, $exception->getMessage());
+            }
+        }
     }
 
     #[Test]

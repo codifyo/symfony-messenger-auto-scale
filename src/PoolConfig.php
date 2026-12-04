@@ -54,6 +54,22 @@ final class PoolConfig implements \JsonSerializable
         return $self;
     }
 
+    public function withMinProcs(?int $minProcs): self
+    {
+        $self = clone $this;
+        $self->minProcs = $minProcs;
+
+        return $self;
+    }
+
+    public function withMaxProcs(?int $maxProcs): self
+    {
+        $self = clone $this;
+        $self->maxProcs = $maxProcs;
+
+        return $self;
+    }
+
     public function messageRate(): int
     {
         return $this->messageRate;
