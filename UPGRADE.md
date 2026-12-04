@@ -2,7 +2,8 @@
 
 ## From `krak/symfony-messenger-auto-scale` 0.1 to `codifyo/symfony-messenger-auto-scale` 1.0
 
-> **Draft** — 1.0 is not released yet. This guide is completed as the work towards 1.0 progresses.
+The configuration of krak keeps working: most applications only have to replace the package, the bundle class and
+the command names. The PHP API changes only matter if your code uses the classes of the bundle.
 
 ### Requirements
 

@@ -1,231 +1,420 @@
 # Symfony Messenger Auto Scaling
 
-> **Maintained fork of [krakphp/symfony-messenger-auto-scale](https://github.com/krakphp/symfony-messenger-auto-scale)**
-> by RJ Garcia, which is no longer maintained.
->
-> 🚧 Work in progress towards **1.0**: support for PHP 8.1+ and Symfony 6.4 / 7.4 / 8, cleaned-up dependencies,
-> graceful shutdown and configurable scalers. Not released yet — the documentation below still describes the
-> original behaviour.
+[![CI](https://github.com/codifyo/symfony-messenger-auto-scale/actions/workflows/ci.yml/badge.svg)](https://github.com/codifyo/symfony-messenger-auto-scale/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-The Symfony Messenger Auto Scaling package provides the ability to dynamically scale the number of workers for a given set of receivers to respond to dynamic workloads.
+A supervisor for [Symfony Messenger](https://symfony.com/doc/current/messenger.html) workers that **scales the number
+of `messenger:consume` processes with the size of the queues**, and stops them gracefully.
 
-It's not uncommon for certain types of workloads to fluctuate throughput for lengthy periods of time that require the number of queue consumers to dynamically scale to meet demand. With this auto scaling package, that is now achievable with symfony's messenger system.
+Workloads often fluctuate for long periods of time: instead of running a fixed number of workers, group your receivers
+into **pools**, and the supervisor starts and stops workers in each pool to follow the demand.
+
+> Maintained fork of [krakphp/symfony-messenger-auto-scale](https://github.com/krakphp/symfony-messenger-auto-scale)
+> by RJ Garcia, which is no longer maintained. Migrating from it? See [UPGRADE.md](UPGRADE.md).
+
+## Contents
+
+- [Requirements](#requirements) · [Installation](#installation) · [Quick start](#quick-start)
+- [Configuration reference](#configuration-reference)
+- [Receivers](#receivers)
+- [Scaling](#scaling)
+- [Workers](#workers)
+- [Graceful shutdown](#graceful-shutdown) · [Deployment](#deployment)
+- [Monitoring](#monitoring) · [Alerts](#alerts) · [Logs](#logs)
+- [Extension points](#extension-points)
+- [Development](#development) · [Credits](#credits)
+
+## Requirements
+
+- PHP 8.1+ (Symfony 8 requires PHP 8.4+)
+- Symfony 6.4, 7.4 or 8.x, with Messenger enabled
+- Transports that can count their messages (`MessageCountAwareInterface`: Redis, Doctrine, AMQP, …)
+- A [PSR-6 cache](https://symfony.com/doc/current/cache.html) shared by the supervisor and the console commands
+  (`cache.app` by default; use a shared backend such as Redis when they run on several hosts)
+- Recommended: `ext-pcntl` (graceful stop on SIGTERM/SIGINT) and `ext-posix`
 
 ## Installation
 
-Install with composer at `codifyo/symfony-messenger-auto-scale`.
+```bash
+composer require codifyo/symfony-messenger-auto-scale
+```
 
-If symfony's composer install doesn't automatically register the bundle, you can do so manually:
+Without Symfony Flex, register the bundle in `config/bundles.php`:
 
 ```php
-<?php
-
 return [
-  //...
-  Codifyo\SymfonyMessengerAutoScale\MessengerAutoScaleBundle::class => ['all' => true],
+    // ...
+    Codifyo\SymfonyMessengerAutoScale\MessengerAutoScaleBundle::class => ['all' => true],
 ];
 ```
 
-## Usage
-
-After the bundle is loaded, you need to configure worker pools which will manage procs for a set of messenger receivers.
+## Quick start
 
 ```yaml
+# config/packages/messenger_auto_scale.yaml
 messenger_auto_scale:
-  console_path: '%kernel.project_dir%/tests/Feature/Fixtures/console'
   pools:
     sales:
+      receivers: [sales_high, sales]   # consumed in this order
       min_procs: 0
       max_procs: 5
-      receivers: "sales*"
-      heartbeat_interval: 5
     default:
-      min_procs: 0
-      max_procs: 5
-      backed_up_alert_threshold: 100
-      receivers: "*"
-      heartbeat_interval: 10
+      receivers: "*"                   # every other receiver
+      max_procs: 2
 ```
 
-Once configured, you can start the consumer with the `krak:auto-scale:consume` command which will start up and manage the worker pools.
+Then run the supervisor (under a process manager, see [Deployment](#deployment)):
 
-## Matching Receivers
+```bash
+php bin/console messenger-auto-scale:consume
+```
 
-Each pool config must have a `receivers` property which is a simple Glob that will match any of the current transport names setup in the messenger config.
+Each second, the supervisor counts the pending messages of each pool and starts or stops `messenger:consume`
+processes for its receivers.
 
-It's important to note, that a receiver can ONLY be apart of one pool. So if two pools have receiver patterns that match the same receiver, then the first defined pool would own that receiver.
-
-### Receiver Priority
-
-By default, if a pool matches more than one receiver, the order in which the receivers are defined in the framework messenger configuration will be the order in which they are consumed.
-
-Let's look at an example:
+## Configuration reference
 
 ```yaml
-# auto scale config
 messenger_auto_scale:
+  # Console used to start the workers (run with the PHP binary of the supervisor).
+  console_path: '%kernel.project_dir%/bin/console'
+
+  # Throw when a messenger receiver is not consumed by any pool.
+  must_match_all_receivers: true
+
+  # PSR-6 cache pool shared by the supervisor and the commands (status, pause, shutdown requests…).
+  pool_control_cache: cache.app
+
+  # Local directory of the "busy" markers of the workers (see "Graceful shutdown").
+  busy_dir: '%kernel.project_dir%/var/messenger-auto-scale'
+  busy_file_prefix: 'messenger-busy-'
+
   pools:
-    default:
-      receivers: '*' # this will match all receivers defined
+    sales:
+      receivers: [sales_high, sales]   # list of receiver names, or a glob pattern: "sales*"   (required)
 
-# messenger config
-framework:
-  messenger:
-    transports:
-      transport1: ''
-      transport2: ''
-      transport3: ''
+      # Default scaler (see "Scaling")…
+      min_procs: 0                     # no limit when not set
+      max_procs: 5                     # no limit when not set
+      message_rate: 100                # messages per worker
+      scale_up_threshold_seconds: 5
+      scale_down_threshold_seconds: 60
+      # …or a chain of scalers (cannot be combined with the keys above)
+      # scalers:
+      #   - { type: min-max, max_procs: 5 }
+      #   - { type: queue-size, message_rate: 100 }
+
+      worker_command: messenger:consume
+      worker_command_options: ['--memory-limit=128M', '--time-limit=3600']
+
+      stop_deadline: ~                 # seconds before killing busy workers when stopping; ~ = wait indefinitely
+      heartbeat_interval: 60           # seconds between two heartbeats (status update + log)
+      backed_up_alert_threshold: 1000  # see "Alerts"
 ```
 
-Every worker in the pool will first process messages in transport1, then once empty, they will look at transport2, and so on. Essentially, we're making a call to the messenger consume command like: `console messenger:consume transport1 transport2 transport3`
+## Receivers
 
-If you'd like to be a bit more explicit about receiver priority, then you can define the priority option on your transport which will ensure that receivers with the highest priority will get processed before receivers with lower priority. If two receivers have the same priority, then the order in which they are defined will take precedent.
+`receivers` selects the messenger receivers (transports) consumed by a pool. A receiver is consumed by **one pool
+only**.
 
-Let's look at an example:
-
-```yaml
-# auto scale config
-messenger_auto_scale:
-  pools:
-    default:
-      receivers: '*' # this will match all receivers defined
-
-# messenger config
-framework:
-  messenger:
-    transports:
-      transport3:
-        dsn: ''
-        options: { priority: -1 }
-      transport1:
-        dsn: ''
-        options: { priority: 1 }
-      transport2: '' # default priority is 0
-```
-
-This would have the same effect as the above configuration. Even though the transports are defined in a different order, the priority option ensures they are in the same order as above.
-
-### Disabling Must Match All Receivers
-
-By default, the bundle will throw an exception if any receivers are not matched by the pool config. This is to help prevent any unexpected bugs where you the receiver name is for some reason not matched by a pool when you expected it to.
-
-To disable this check, update the `must_match_all_receivers` config option to false:
-
-```yaml
-messenger_auto_scale:
-  must_match_all_receivers: false
-```
-
-### Custom Worker Command and Options
-
-By default, each worker process starts the default symfony `messenger:consume` command and passes in the receiver ids. You can configure the command to run and any additional options with it.
+- **A list of names** — `receivers: [sales_high, sales]`: exactly these receivers, consumed **in this order** (the
+  workers run `messenger:consume sales_high sales`, so `sales_high` is emptied first). A listed receiver is reserved
+  for its pool: no other pool can list it and no glob pattern matches it.
+- **A glob pattern** — `receivers: "sales*"`, `"*"`: the matching receivers not taken by a previous pool, in the
+  order of the messenger configuration.
 
 ```yaml
 messenger_auto_scale:
   pools:
-    default:
-      # ...
-      worker_command: 'messenger:consume'
-      worker_command_options: ['--memory-limit=64M']
+    default: { receivers: "*" }        # catalog and sales_order…
+    sales: { receivers: [sales] }      # …because "sales" is reserved by this pool, even if declared after
 ```
 
-You can find all of the available options in symfony's worker in the [ConsumeMessagesCommand class](https://github.com/symfony/symfony/blob/5.4/src/Symfony/Component/Messenger/Command/ConsumeMessagesCommand.php#L69).
+Errors are reported when the container is compiled, with the list of the available receivers: unknown receiver,
+receiver listed by two pools, pattern matching nothing, and — unless `must_match_all_receivers: false` — receivers
+consumed by no pool.
 
-## Configuring Heartbeats
+> The `priority` option of a transport, used by krak to order the receivers of a glob pattern, is **deprecated**:
+> the official transports (Redis, AMQP, Doctrine) reject unknown options. List the receivers in priority order
+> instead.
 
-By default, each worker pool will log a heartbeat event every 60 seconds. If you want to change the frequency of that, you use the pool `heartbeat_interval` to define the number of seconds between subsequent heartbeats.
+## Scaling
+
+### Default scaler
+
+Without `scalers`, a pool uses the default chain: **queue size → debounce → min/max**:
+
+1. `queue-size`: one worker per `message_rate` messages (`ceil(pending messages / message_rate)`);
+2. `debounce`: a scale up (down) is applied only once it has been needed for `scale_up_threshold_seconds`
+   (`scale_down_threshold_seconds`), to avoid flapping;
+3. `min-max`: the result is clipped to `min_procs` / `max_procs`.
+
+Example with two pools:
+
+```yaml
+messenger_auto_scale:
+  pools:
+    catalog: { receivers: [catalog], max_procs: 5, message_rate: 100, scale_up_threshold_seconds: 5, scale_down_threshold_seconds: 20 }
+    sales: { receivers: [sales], min_procs: 5, message_rate: 10, scale_up_threshold_seconds: 5, scale_down_threshold_seconds: 20 }
+```
+
+| Seconds | Catalog queue | Catalog workers | Sales queue | Sales workers | Notes |
+|---|---|---|---|---|---|
+| start | 0 | 0 | 0 | 0 | Initial state |
+| 0 | 0 | 0 | 0 | 5 | First run: sales scales up to `min_procs` |
+| 2 | 1 | 1 | 60 | 5 | Catalog scales up from 0 immediately; sales waits for its threshold |
+| 5 | 0 | 1 | 50 | 5 | Catalog waits before scaling down; sales resets its counter (no scale up needed anymore) |
+| 6 | 0 | 1 | 60 | 5 | Sales needs to scale up again: the 5 seconds timer starts |
+| 11 | 0 | 1 | 60 | 6 | Needed for 5 seconds: sales scales up |
+| 22 | 0 | 0 | 60 | 6 | Catalog scales down after 20 seconds |
+
+### Scalers chains
+
+A pool can define its own chain, **outermost first**: each scaler adjusts the result of the next one, the last one
+computes the number of workers.
+
+```yaml
+messenger_auto_scale:
+  pools:
+    sales:
+      receivers: [sales]
+      scalers:
+        - { type: min-max, min_procs: 1, max_procs: 10 }
+        - { type: debounce, scale_up_threshold_seconds: 5, scale_down_threshold_seconds: 60 }
+        - { type: queue-unhandled, allow_queued_per_worker: 10 }
+```
+
+| Type | Kind | Options |
+|---|---|---|
+| `queue-size` | computes: one worker per `message_rate` messages | `message_rate` (default 100) |
+| `queue-unhandled` | computes: **+1 worker** while the queues hold more than the threshold, **-1** when they are empty | `allow_queued` (fixed threshold) or `allow_queued_per_worker` (threshold × current workers); default 0 |
+| `min-max` | wraps: clips to bounds | `min_procs`, `max_procs` (default: no limit) |
+| `debounce` | wraps: delays scale ups/downs | `scale_up_threshold_seconds` (default 5), `scale_down_threshold_seconds` (default 60) |
+
+The chains are validated when the container is compiled: known types, known and valid options, wrapping scalers
+first and exactly one computing scaler last. See [Extension points](#extension-points) for custom scalers.
+
+## Workers
+
+Each worker is started as:
+
+```
+<PHP binary of the supervisor> <console_path> <worker_command> <worker_command_options…> <receivers…>
+```
+
+e.g. `/usr/bin/php /app/bin/console messenger:consume --memory-limit=128M sales_high sales`. Use
+`worker_command_options` for the [`messenger:consume` options](https://symfony.com/doc/current/messenger.html#consuming-messages-running-the-worker)
+(`--memory-limit`, `--time-limit`, `--limit`…): a worker that exits is restarted by the supervisor, and a worker that
+dies is restarted with a warning log telling its exit code and signal.
+
+## Graceful shutdown
+
+Workers are never stopped in the middle of a message unless you allow it:
+
+- They receive **SIGTERM**: `messenger:consume` finishes the message it is handling, then exits. The supervisor does
+  not block meanwhile.
+- **`stop_deadline`** (per pool, seconds): after it, the workers still running are killed. Not set (default): wait
+  indefinitely; `0`: kill them immediately.
+- When the supervisor stops, all the workers of all the pools are asked to stop at once and the deadlines of the pools
+  run **in parallel**.
+- When scaling down, an **idle worker** is stopped first: workers mark themselves busy while they handle a message
+  (files in `busy_dir`, written by an event subscriber registered automatically).
+
+The supervisor stops on **SIGTERM / SIGINT** (with `ext-pcntl`; Ctrl+C on Windows) or on request:
+
+```bash
+# Ask every running supervisor (sharing the pool_control_cache) to stop gracefully…
+php bin/console messenger-auto-scale:shutdown
+# …or only those of a host (see the "Host" column of messenger-auto-scale:pool:status)
+php bin/console messenger-auto-scale:shutdown --host=web-1
+```
+
+A shutdown request only stops the supervisors started before it: restarting them afterwards just works.
+
+To know whether a machine or container can be stopped without interrupting a message:
+
+```bash
+php bin/console messenger-auto-scale:drain-status --json
+# {"safe_to_stop":false,"busy_workers":2,"busy_pids":[418,431],"error":null}
+```
+
+Exit code: `0` safe to stop, `1` busy, `2` unknown (treat it as busy). It only reads the local `busy_dir`, so the
+answer is about the current machine/container.
+
+## Deployment
+
+Run `messenger-auto-scale:consume` under a process manager, and give it **a stop timeout at least as long as your
+`stop_deadline`** (otherwise the process manager kills everything first).
+
+**supervisord**
+
+```ini
+[program:messenger-auto-scale]
+command=php /app/bin/console messenger-auto-scale:consume
+autorestart=true
+stopsignal=TERM
+stopwaitsecs=300
+```
+
+**systemd**
+
+```ini
+[Service]
+ExecStart=/usr/bin/php /app/bin/console messenger-auto-scale:consume
+Restart=always
+KillSignal=SIGTERM
+# SIGTERM to the supervisor only: it stops its workers itself.
+KillMode=mixed
+TimeoutStopSec=300
+```
+
+**Docker / Compose**
+
+```yaml
+services:
+  workers:
+    command: ["php", "bin/console", "messenger-auto-scale:consume"]
+    stop_grace_period: 5m
+```
+
+**Kubernetes**
+
+```yaml
+spec:
+  terminationGracePeriodSeconds: 300
+  containers:
+    - name: workers
+      command: ["php", "bin/console", "messenger-auto-scale:consume"]
+      lifecycle:
+        preStop:
+          exec:
+            # Stop this pod's supervisor, then wait until no worker is handling a message.
+            command: ["sh", "-c", "php bin/console messenger-auto-scale:shutdown --host=$(hostname) && until php bin/console messenger-auto-scale:drain-status; do sleep 2; done"]
+```
+
+With several hosts, keep their clocks synchronized (shutdown requests compare timestamps) and use a shared
+`pool_control_cache` (e.g. Redis).
 
 ## Monitoring
 
-You can access the PoolControl from your own services if you want to build out custom monitoring, or you can just use the `krak:auto-scale:pool:*` commands that are registered.
-
-## Auto Scaling
-
-Auto scaling is managed with the AutoScale interface which is responsible for taking the current state of a worker pool captured in the `AutoScaleRequest` and returning the expected num workers for that worker pool captured in `AutoScaleResponse`.
-
-The default auto scale is setup to work off of the current queue size and the configured message rate and then will clip to the min/max procs configured. There also is some logic included to debounce the auto scaling requests to ensure that the system is judicious about when to create new procs and isn't fluctuating too often.
-
-Here is some example config and we'll go over some scenarios:
-
-```yaml
-messenger_auto_scale:
-  pools:
-    catalog:
-      max_procs: 5
-      message_rate: 100
-      scale_up_threshold_seconds: 5
-      scale_down_threshold_seconds: 20
-      receivers: "catalog"
-    sales:
-      min_procs:  5
-      message_rate: 10
-      scale_up_threshold_seconds: 5
-      scale_down_threshold_seconds: 20
-      receivers: "sales"
+```bash
+php bin/console messenger-auto-scale:pool:status            # all pools (or: pool:status sales default)
+php bin/console messenger-auto-scale:pool:status --poll -i 2 # refresh every 2 seconds
+php bin/console messenger-auto-scale:pool:pause sales        # stop the workers of a pool (gracefully) until resumed
+php bin/console messenger-auto-scale:pool:resume sales
+php bin/console messenger-auto-scale:pool:restart sales      # restart the workers (e.g. after a deployment)
 ```
 
-| Seconds from Start | Catalog Pool Queue Size | Catalog Pool Num Workers | Sales Pool Queue Size | Sales Pool Num Workers | Notes |
-| -------------------|-------------------------|--------------------------|-----------------------|------------------------|-------|
-| n/a                | 0                       | 0                        | 0                     | 0                      | Initial State |
-| 0                  | 0                       | 0                        | 0                     | 5                      | First Run, scaled up to 5 because of min procs |
-| 2                  | 1                       | 1                        | 60                    | 5                      | Scale up to 1 on catalog immediately, but wait until scale up threshold for sales |
-| 5                  | 0                       | 1                        | 50                    | 5                      | Wait to scale down on for catalog, reset counter for sales for scale up because now a scale up isn't needed |
-| 6                  | 0                       | 1                        | 60                    | 5                      | Wait to scale up on sales again, timer started, needs 5 seconds before scale up |
-| 11                 | 0                       | 1                        | 60                    | 6                      | Size of queue maintained over 60 for 5 seconds, so now we can scale up. |
-| 22                 | 0                       | 0                        | 60                    | 6                      | Catalog now goes back to zero after waiting 20 seconds since needing to scale down |
+The status shows, per pool: pending messages, workers, status (`running`, `stopping`, `stopped`), whether a stop is
+requested, the host of its supervisor and its configuration. It is updated at each heartbeat (`heartbeat_interval`).
 
-### Defining your own Auto Scale algorithm
-
-If you want to augment or perform your own auto-scaling algorithm, you can implement the AutoScale interface and then update the `Codifyo\SymfonyMessengerAutoScale\AutoScale` to point to your new auto scale service. The default service is defined like:
-
-```php
-use Codifyo\SymfonyMessengerAutoScale\AutoScale;
-
-$autoScale = new AutoScale\MinMaxClipAutoScale(new AutoScale\DebouncingAutoScale(new AutoScale\QueueSizeMessageRateAutoScale()));
-```
+> The `krak:auto-scale:*` names of krak/symfony-messenger-auto-scale still work as deprecated aliases.
 
 ## Alerts
 
-The alerting system is designed to be flexible and allow each user define alerts as they see. Alerts are simply just events that get dispatched when a certain metric is reached as determined by the services that implement `RaiseAlerts`.
+Alerts are events dispatched by the `messenger-auto-scale:alert` command: run it on a cron and listen to the events.
 
-To actually trigger the alerts, you need to run the `krak:auto-scale:alert` command which will check the state of the pools and raise alerts. Put this command on a cron at whatever interval you want alerts monitored at.
+- `Event\PoolBackedUpAlert`: a pool has more pending messages than its `backed_up_alert_threshold`.
 
-### Subscribing to Alerts
+```php
+use Codifyo\SymfonyMessengerAutoScale\Event\PoolBackedUpAlert;
+use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 
-You simply just can create a basic symfony event listener/subscriber for that event and you should be able to perform any action on those events.
-
-#### PoolBackedUpAlert
-
-This alert will fire if the there are too many messages for the given queue. To enable this on a pool, you need to define the `backed_up_alert_threshold` config value.
-
-```yaml
-# ...
-    sales:
-      backed_up_alert_threshold: 100
+#[AsEventListener]
+final class NotifyBackedUpPool
+{
+    public function __invoke(PoolBackedUpAlert $alert): void
+    {
+        // $alert->poolName(), $alert->currentNumberOfMessages(), $alert->thresholdLimit()
+    }
+}
 ```
 
-If there are over 100 messages in the sales pool, then the PoolBackedUpAlert will fire on the next check.
+Your own alerts: implement `RaiseAlerts` (it is autoconfigured) and yield event objects.
 
-### Creating Your Own Alerts
+## Logs
 
-To create an alert, you need to subscribe to the RaiseAlerts interface, then register that service, and if you enable auto configuration, it should automatically get tagged with `messenger_auto_scale.raise_alerts`.
+The supervisor logs structured events (channel `messenger_auto_scale` with MonologBundle), with a
+`messenger_auto_scale_event` context key: `pool_running` (heartbeat, debug), `pool_scale` (info), `pool_stopping` /
+`pool_stopped` (info), `pool_restart_proc` (a worker died: warning, with its exit code and signal),
+`pool_stopping_wait` and `pool_force_kill` (warning), `supervisor_shutdown_requested`, `supervisor_stop_error`…
 
-## Accessing Supervisor Pool Config from Symfony App
+## Extension points
 
-When installing this as a bundle in a symfony app, it can be helpful to provide access to some internal config structures. The library exposes services which can be injected/accessed to provide access to the internal config.
+**Custom scaler** — implement `AutoScale\AutoScalerFactory` in a service (autoconfigured), then use its type in a
+`scalers` chain:
 
-### Supervisor Pool Config Array
+```php
+use Codifyo\SymfonyMessengerAutoScale\AutoScale;
+use Codifyo\SymfonyMessengerAutoScale\AutoScale\{AutoScaleRequest, AutoScaleResponse, AutoScalerFactory};
 
-`krak.messenger_auto_scale.supervisor_pool_configs` stores `list<SupervisorPoolConfig>` based off of the auto scale config.
+final class BusinessHoursScalerFactory implements AutoScalerFactory
+{
+    public static function getType(): string { return 'business-hours'; }
 
-### Receiver To Pool Names Array
+    public static function isWrapping(): bool { return true; } // adjusts the result of the next scaler
 
-`krak.messenger_auto_scale.receiver_to_pool_mapping` stores `array<string, string>` which maps the messenger reciever ids to the auto scale pool names.
+    public static function resolveOptions(array $options): array
+    {
+        $unknown = array_diff(array_keys($options), ['night_max_procs']);
+        if ([] !== $unknown) {
+            throw new \InvalidArgumentException('Unknown options: '.implode(', ', $unknown));
+        }
 
-## Testing
+        return ['night_max_procs' => $options['night_max_procs'] ?? 1];
+    }
 
-You can run the test suite with: `composer test`
+    public function create(array $options, ?AutoScale $inner): AutoScale
+    {
+        return new class($inner, $options['night_max_procs']) implements AutoScale {
+            public function __construct(private AutoScale $inner, private int $nightMaxProcs) {}
 
-You'll need to start the redis docker container locally in order for the Feature test suite to pass.
+            public function __invoke(AutoScaleRequest $req): AutoScaleResponse
+            {
+                $resp = ($this->inner)($req);
+                $hour = (int) date('G');
 
-Keep in mind that you will need to have the redis-ext installed on your local php cli, and will need to start up the redis instance in docker via `docker-compose`.
+                return $hour >= 8 && $hour < 20 ? $resp : $resp->withExpectedNumProcs(min($resp->expectedNumProcs(), $this->nightMaxProcs));
+            }
+        };
+    }
+}
+```
+
+```yaml
+scalers:
+  - { type: business-hours, night_max_procs: 1 }
+  - { type: queue-size }
+```
+
+**Other services you can replace or use** (by aliasing the interface to your service):
+
+- `AutoScale` — the default scaler of the pools without `scalers`;
+- `BusyWorker\BusyWorkerManager` — storage of the busy markers (PID files by default);
+- `PoolControlFactory` / `SupervisorControl\SupervisorControl` — shared state and shutdown requests (PSR-6 cache by
+  default);
+- `RaiseAlerts` — alerts (autoconfigured, tag `messenger_auto_scale.raise_alerts`).
+
+The processed pools are available as services: `krak.messenger_auto_scale.supervisor_pool_configs`
+(`list<SupervisorPoolConfig>`) and `krak.messenger_auto_scale.receiver_to_pool_mapping` (receiver name → pool name).
+
+## Development
+
+```bash
+docker compose up -d                       # PHP 8.4 + Redis (PHP_VERSION=8.1 docker compose up -d --build for another version)
+docker compose exec php composer install
+docker compose exec php composer test      # PHPUnit (the feature tests need Redis and pcntl)
+docker compose exec php composer phpstan   # PHPStan, level max
+docker compose exec php composer cs        # PHP-CS-Fixer (composer cs-fix to fix)
+```
+
+The CI runs the tests on PHP 8.1 → 8.5 × Symfony 6.4 / 7.4 / 8 (and the lowest dependencies).
+
+## Credits
+
+Created by RJ Garcia as [krakphp/symfony-messenger-auto-scale](https://github.com/krakphp/symfony-messenger-auto-scale).
+Some features (scalers chains, `queue-unhandled`, busy worker guard, two-phase shutdown, drain status) are inspired by
+the [progrupa fork](https://github.com/progrupa/symfony-messenger-auto-scale). Maintained by
+[Codifyo](https://github.com/codifyo).
+
+Released under the [MIT license](LICENSE).
