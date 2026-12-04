@@ -32,6 +32,9 @@ into **pools**, and the supervisor starts and stops workers in each pool to foll
 - A [PSR-6 cache](https://symfony.com/doc/current/cache.html) shared by the supervisor and the console commands
   (`cache.app` by default; use a shared backend such as Redis when they run on several hosts)
 - Recommended: `ext-pcntl` (graceful stop on SIGTERM/SIGINT) and `ext-posix`
+- Windows is supported for development only: signals do not exist there, so the workers are killed immediately when
+  they stop (no graceful stop), and the busy worker guard cannot recognize them (Symfony Process runs them through
+  `cmd.exe`)
 
 ## Installation
 
@@ -590,14 +593,15 @@ The changes of each release are listed in [CHANGELOG.md](CHANGELOG.md).
 ## Development
 
 ```bash
-docker compose up -d                       # PHP 8.4 + Redis (PHP_VERSION=8.1 docker compose up -d --build for another version)
+docker compose up -d                       # PHP 8.4 + Redis + RabbitMQ (PHP_VERSION=8.1 docker compose up -d --build for another version)
 docker compose exec php composer install
-docker compose exec php composer test      # PHPUnit (the feature tests need Redis and pcntl)
+docker compose exec php composer test      # PHPUnit (the feature tests need Redis and pcntl; AMQP: see CONTRIBUTING)
 docker compose exec php composer phpstan   # PHPStan, level max
 docker compose exec php composer cs        # PHP-CS-Fixer (composer cs-fix to fix)
 ```
 
-The CI runs the tests on PHP 8.1 → 8.5 × Symfony 6.4 / 7.4 / 8 (and the lowest dependencies). Contributions are
+The CI runs the tests on PHP 8.1 → 8.5 × Symfony 6.4 / 7.4 / 8 (and the lowest dependencies), with the Redis, Doctrine
+and AMQP transports, on Linux and Windows, and measures the code coverage. Contributions are
 welcome: see [CONTRIBUTING.md](.github/CONTRIBUTING.md).
 
 ## Credits

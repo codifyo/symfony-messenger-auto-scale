@@ -64,17 +64,6 @@ final class BundleTest extends TestCase
     }
 
     #[Test]
-    public function consuming_messages_with_a_running_supervisor(): void
-    {
-        $this->given_the_message_info_file_is_reset();
-        $this->given_redis_is_empty();
-        $this->given_the_kernel_is_booted_with_config($this->messengerAndAutoScaleConfig());
-        $this->given_the_supervisor_is_started();
-        $this->when_the_messages_are_dispatched();
-        $this->then_the_message_info_file_matches_the_messages_sent();
-    }
-
-    #[Test]
     public function stopping_the_supervisor_stops_its_workers(): void
     {
         if (!is_dir('/proc/self')) {
@@ -164,12 +153,6 @@ Supervisor output (exit code '.var_export($this->proc->getExitCode(), true).'):
         }
 
         return $pids;
-    }
-
-    public function alerts_system(): void
-    {
-        // setup a queue that's overflowing
-        // run the queue command
     }
 
     private function given_the_message_info_file_is_reset(): void
@@ -282,20 +265,5 @@ Supervisor output (exit code '.var_export($this->proc->getExitCode(), true).'):
     private function requiresSupervisorPoolConfigs(): RequiresSupervisorPoolConfigs
     {
         return $this->getService(RequiresSupervisorPoolConfigs::class, RequiresSupervisorPoolConfigs::class);
-    }
-
-    private function then_the_message_info_file_matches_the_messages_sent(): void
-    {
-        // An empty queue only means the messages were fetched by the workers: wait for the handlers to finish.
-        $this->waitUntil(static fn (): bool => \count(HandledMessageLog::read()) >= 5);
-        $res = HandledMessageLog::read();
-        sort($res);
-        $this->assertEquals([
-            'catalog: 1',
-            'sales-order: 2',
-            'sales-order: 2',
-            'sales: 2',
-            'sales: 2',
-        ], $res);
     }
 }

@@ -53,6 +53,13 @@ abstract class ProcessManagerTestOutline extends TestCase
 
         $rows = $this->readLoggedRows();
 
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            // On Windows, Symfony Process runs the command through cmd.exe: getPid() is the pid of the wrapper.
+            $this->assertCount(2, $rows, 'Both processes should have logged.');
+
+            return;
+        }
+
         // Sorted like the logged rows (as strings: "log: 100" comes before "log: 99").
         $expectedRows = ["log: $proc1Pid\n", "log: $proc2Pid\n"];
         sort($expectedRows);

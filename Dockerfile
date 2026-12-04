@@ -9,7 +9,7 @@ COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git unzip \
     && rm -rf /var/lib/apt/lists/* \
-    && install-php-extensions pcntl posix redis zip
+    && install-php-extensions amqp pcntl posix redis zip
 
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 

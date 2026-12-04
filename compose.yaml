@@ -1,4 +1,4 @@
-# Local development environment: PHP (with pcntl, posix, redis) + Redis.
+# Local development environment: PHP (with pcntl, posix, redis, amqp) + Redis + RabbitMQ.
 #   docker compose up -d
 #   docker compose exec php composer install
 #   docker compose exec php composer test
@@ -21,11 +21,17 @@ services:
       - vendor-${PHP_VERSION:-8.4}:/app/vendor
     environment:
       REDIS_HOST: redis
+      AMQP_HOST: rabbitmq
     depends_on:
       - redis
+      - rabbitmq
 
   redis:
     image: redis:7-alpine
+
+  # For the AMQP transport tests (they also need: composer require --dev symfony/amqp-messenger).
+  rabbitmq:
+    image: rabbitmq:4-alpine
 
 volumes:
   vendor-8.1:
