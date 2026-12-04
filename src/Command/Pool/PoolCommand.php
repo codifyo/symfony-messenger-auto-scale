@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Codifyo\SymfonyMessengerAutoScale\Command\Pool;
 
 use Codifyo\SymfonyMessengerAutoScale\Command\DeprecatedAliasTrait;
+use Codifyo\SymfonyMessengerAutoScale\PoolConfig;
 use Codifyo\SymfonyMessengerAutoScale\PoolControlFactory;
 use Codifyo\SymfonyMessengerAutoScale\SupervisorPoolConfig;
 use Symfony\Component\Console\Command\Command;
@@ -18,10 +19,18 @@ abstract class PoolCommand extends Command
     /** @var list<string> */
     protected readonly array $poolNames;
 
+    /** @var array<string, PoolConfig> configuration of the pools, by name */
+    protected readonly array $poolConfigs;
+
     /** @param list<SupervisorPoolConfig> $supervisorPoolConfigs */
     public function __construct(protected readonly PoolControlFactory $poolControlFactory, array $supervisorPoolConfigs)
     {
         $this->poolNames = array_map(static fn (SupervisorPoolConfig $config): string => $config->name(), $supervisorPoolConfigs);
+        $poolConfigs = [];
+        foreach ($supervisorPoolConfigs as $supervisorPoolConfig) {
+            $poolConfigs[$supervisorPoolConfig->name()] = $supervisorPoolConfig->poolConfig();
+        }
+        $this->poolConfigs = $poolConfigs;
 
         parent::__construct();
     }

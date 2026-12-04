@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Codifyo\SymfonyMessengerAutoScale\Command\Pool;
 
 use Codifyo\SymfonyMessengerAutoScale\PoolConfig;
+use Codifyo\SymfonyMessengerAutoScale\PoolControl\PoolHealth;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Helper\Table;
 use Symfony\Component\Console\Input\InputInterface;
@@ -48,12 +49,33 @@ final class StatusCommand extends PoolCommand
     private function printPools(OutputInterface $output, array $poolNames): void
     {
         $table = new Table($output);
-        $table->setHeaders(['Pool', 'Size of Queues', 'Num Workers', 'Status', 'Should Stop', 'Host', 'Config']);
+        $table->setHeaders(['Pool', 'Size of Queues', 'Num Workers', 'Status', 'Should Stop', 'Host', 'Last Update', 'Config']);
+        $now = microtime(true);
         foreach ($poolNames as $poolName) {
             $poolControl = $this->poolControlFactory->createForActor($poolName);
-            $table->addRow([$poolName, $poolControl->getSizeOfQueues(), $poolControl->getNumWorkers(), $poolControl->getStatus()->value, $poolControl->shouldStop(), $poolControl->getHost() ?? '', $this->encodePoolConfig($poolControl->getPoolConfig())]);
+            $status = $poolControl->getStatus()->value;
+            // The supervisor did not update the pool for several heartbeats: it is probably gone.
+            if (PoolHealth::isStale($poolControl, $poolControl->getPoolConfig() ?? $this->poolConfigs[$poolName] ?? new PoolConfig(), $now)) {
+                $status .= ' (stale)';
+            }
+            $table->addRow([$poolName, $poolControl->getSizeOfQueues(), $poolControl->getNumWorkers(), $status, $poolControl->shouldStop(), $poolControl->getHost() ?? '', self::formatAge($poolControl->getLastUpdateTime(), $now), $this->encodePoolConfig($poolControl->getPoolConfig())]);
         }
         $table->render();
+    }
+
+    private static function formatAge(?float $time, float $now): string
+    {
+        if (null === $time) {
+            return 'never';
+        }
+
+        $seconds = max(0, (int) round($now - $time));
+
+        return match (true) {
+            $seconds < 120 => $seconds.'s ago',
+            $seconds < 7200 => intdiv($seconds, 60).'min ago',
+            default => intdiv($seconds, 3600).'h ago',
+        };
     }
 
     private function encodePoolConfig(?PoolConfig $poolConfig): string

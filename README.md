@@ -134,6 +134,10 @@ Errors are reported when the container is compiled, with the list of the availab
 receiver listed by two pools, pattern matching nothing, and — unless `must_match_all_receivers: false` — receivers
 consumed by no pool.
 
+**Failure transports** (`framework.messenger.failure_transport`) are never matched by a glob pattern and do not need a
+pool: their messages are replayed on purpose with `messenger:failed:retry`. To consume one continuously anyway, list
+it explicitly (`receivers: [failed]`).
+
 > The `priority` option of a transport, used by krak to order the receivers of a glob pattern, is **deprecated**:
 > the official transports (Redis, AMQP, Doctrine) reject unknown options. List the receivers in priority order
 > instead.
@@ -204,8 +208,12 @@ Each worker is started as:
 
 e.g. `/usr/bin/php /app/bin/console messenger:consume --memory-limit=128M sales_high sales`. Use
 `worker_command_options` for the [`messenger:consume` options](https://symfony.com/doc/current/messenger.html#consuming-messages-running-the-worker)
-(`--memory-limit`, `--time-limit`, `--limit`…): a worker that exits is restarted by the supervisor, and a worker that
-dies is restarted with a warning log telling its exit code and signal.
+(`--memory-limit`, `--time-limit`, `--limit`…): a worker that exits is restarted by the supervisor, with a warning log
+telling its exit code and signal.
+
+A worker that dies less than 10 seconds after its start **crashed** (bad configuration, unreachable database…). After
+the first crash, the pool waits 1, 2, 4… up to 60 seconds before starting workers again, instead of restarting them
+in a loop; from the 5th consecutive crash, it logs an error.
 
 ## Graceful shutdown
 
@@ -306,7 +314,9 @@ php bin/console messenger-auto-scale:pool:restart sales      # restart the worke
 ```
 
 The status shows, per pool: pending messages, workers, status (`running`, `stopping`, `stopped`), whether a stop is
-requested, the host of its supervisor and its configuration. It is updated at each heartbeat (`heartbeat_interval`).
+requested, the host of its supervisor, its last update and its configuration. The supervisor updates it at each
+heartbeat (`heartbeat_interval`): a pool not updated for 3 heartbeats is shown **`(stale)`** — its supervisor is
+probably gone, and the displayed state cannot be trusted.
 
 > The `krak:auto-scale:*` names of krak/symfony-messenger-auto-scale still work as deprecated aliases.
 
@@ -337,7 +347,8 @@ Your own alerts: implement `RaiseAlerts` (it is autoconfigured) and yield event 
 The supervisor logs structured events (channel `messenger_auto_scale` with MonologBundle), with a
 `messenger_auto_scale_event` context key: `pool_running` (heartbeat, debug), `pool_scale` (info), `pool_stopping` /
 `pool_stopped` (info), `pool_restart_proc` (a worker died: warning, with its exit code and signal),
-`pool_stopping_wait` and `pool_force_kill` (warning), `supervisor_shutdown_requested`, `supervisor_stop_error`…
+`pool_restart_delayed` (workers crashing right after starting: warning, error from the 5th crash), `pool_stopping_wait`
+and `pool_force_kill` (warning), `supervisor_shutdown_requested`, `supervisor_stop_error`…
 
 ## Extension points
 

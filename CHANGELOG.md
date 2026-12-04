@@ -25,7 +25,10 @@ See [UPGRADE.md](UPGRADE.md) to migrate.
   `busy_file_prefix` options): scaling down stops an idle worker first.
 - `messenger-auto-scale:shutdown [--host]` and `messenger-auto-scale:drain-status [--json]` commands.
 - `pool_control_cache` option (PSR-6 cache pool of the shared state, `cache.app` by default).
-- The host of each pool's supervisor in `messenger-auto-scale:pool:status`.
+- The host of each pool's supervisor and the time of its last update in `messenger-auto-scale:pool:status`, which
+  flags a pool not updated for 3 heartbeats as `(stale)` (`PoolControl\PoolHealth`).
+- Growing delay (1 s → 60 s) before restarting workers that crash right after starting, with an error log from the 5th
+  consecutive crash.
 - Termination details (exit code, signal, lifetime) when a worker dies; log levels by event.
 - Clear configuration errors at compile time (receivers, scalers).
 - `ext-pcntl` is optional (Ctrl+C handled on Windows), workers are started with the PHP binary of the supervisor.
@@ -36,6 +39,8 @@ See [UPGRADE.md](UPGRADE.md) to migrate.
 - Commands renamed `messenger-auto-scale:*` (the `krak:auto-scale:*` names remain as deprecated aliases).
 - Shared state stored in a PSR-6 cache pool (`CachePoolControl`) instead of PSR-16.
 - Receivers discovered from the services tagged `messenger.receiver`; `sync://` transports are not receivers anymore.
+- Failure transports are no longer matched by glob patterns nor required by `must_match_all_receivers` (list them to
+  consume them).
 - Modern PHP API: `strict_types`, typed and readonly properties, `PoolStatus` enum, native return types.
 - Log event `stopped` renamed `pool_stopped`.
 
@@ -60,6 +65,9 @@ See [UPGRADE.md](UPGRADE.md) to migrate.
 - A missing `receivers` crashed with a `TypeError`; a glob matching no receiver started workers with nothing to
   consume.
 - The status of a restarted pool stayed `stopped` until its next heartbeat.
+- A `"*"` pool consumed the failure transport, replaying failed messages continuously.
+- The status of a pool whose supervisor died stayed `running` forever.
+- Workers crashing at startup were restarted every second, in a loop.
 - Undeclared dependencies (`symfony/process`, `symfony/framework-bundle`…).
 
 [Unreleased]: https://github.com/codifyo/symfony-messenger-auto-scale/compare/v1.0.0...HEAD

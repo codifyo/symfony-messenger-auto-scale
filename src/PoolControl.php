@@ -18,4 +18,7 @@ interface PoolControl
 
     /** Hostname of the supervisor that last updated the status of the pool. */
     public function getHost(): ?string;
+
+    /** Unix time of the last status update of the pool by its supervisor (heartbeat), null if never updated. */
+    public function getLastUpdateTime(): ?float;
 }

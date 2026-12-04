@@ -118,15 +118,20 @@ final class WorkerPoolTest extends TestCase
         $restartLogs = array_values(array_filter($this->testLogger->records, static fn (array $record): bool => 'Restarting Process' === $record['message']));
         $this->assertCount(1, $restartLogs);
         $this->assertSame(LogLevel::WARNING, $restartLogs[0]['level']);
+        $context = $restartLogs[0]['context'];
+        $this->assertIsArray($context['messenger_auto_scale_event_pool_restart_proc_context'] ?? null);
+        $eventContext = $context['messenger_auto_scale_event_pool_restart_proc_context'];
+        // The lifetime depends on the real clock.
+        $this->assertIsFloat($eventContext['lifetime_seconds'] ?? null);
+        unset($eventContext['lifetime_seconds']);
+        $this->assertSame('pool_restart_proc', $context['messenger_auto_scale_event'] ?? null);
         $this->assertEquals([
-            'messenger_auto_scale_event' => 'pool_restart_proc',
-            'messenger_auto_scale_event_pool_restart_proc_context' => [
-                'num_procs' => 5,
-                'pool' => 'test',
-                'pid' => 3,
-                'termination' => ['exit_code' => 1, 'signal' => null, 'lifetime_seconds' => null],
-            ],
-        ], $restartLogs[0]['context']);
+            'num_procs' => 5,
+            'pool' => 'test',
+            'pid' => 3,
+            'termination' => ['exit_code' => 1, 'signal' => null, 'lifetime_seconds' => null],
+            'crash_streak' => 1,
+        ], $eventContext);
     }
 
     #[DataProvider('provide_for_scaling_procs')]
