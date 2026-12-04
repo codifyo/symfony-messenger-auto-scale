@@ -14,6 +14,7 @@ final class InMemoryPoolControl implements ActorPoolControl, WorkerPoolControl
     private bool $shouldStop;
     private bool $shouldPause;
     private ?int $sizeOfQueues = null;
+    private ?string $host = null;
 
     public function __construct(private ?PoolConfig $poolConfig = null)
     {
@@ -36,6 +37,11 @@ final class InMemoryPoolControl implements ActorPoolControl, WorkerPoolControl
     public function getSizeOfQueues(): ?int
     {
         return $this->sizeOfQueues;
+    }
+
+    public function getHost(): ?string
+    {
+        return $this->host;
     }
 
     public function getPoolConfig(): ?PoolConfig
@@ -78,5 +84,6 @@ final class InMemoryPoolControl implements ActorPoolControl, WorkerPoolControl
         $this->status = $poolStatus;
         $this->shouldStop = false;
         $this->sizeOfQueues = $sizeOfQueues;
+        $this->host = (string) gethostname();
     }
 }

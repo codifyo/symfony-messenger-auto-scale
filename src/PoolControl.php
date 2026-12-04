@@ -15,4 +15,7 @@ interface PoolControl
     public function getPoolConfig(): ?PoolConfig;
 
     public function shouldStop(): bool;
+
+    /** Hostname of the supervisor that last updated the status of the pool. */
+    public function getHost(): ?string;
 }

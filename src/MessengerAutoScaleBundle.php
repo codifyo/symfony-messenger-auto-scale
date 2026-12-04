@@ -48,6 +48,16 @@ class MessengerAutoScaleBundle extends AbstractBundle
                     ->defaultValue('cache.app')
                     ->cannotBeEmpty()
                 ->end()
+                ->scalarNode('busy_dir')
+                    ->info('Directory of the busy markers of the workers (a local directory: one per machine or container).')
+                    ->defaultValue('%kernel.project_dir%/var/messenger-auto-scale')
+                    ->cannotBeEmpty()
+                ->end()
+                ->scalarNode('busy_file_prefix')
+                    ->info('Prefix of the busy marker files, followed by the pid of the worker.')
+                    ->defaultValue('messenger-busy-')
+                    ->cannotBeEmpty()
+                ->end()
                 ->arrayNode('pools')
                     ->useAttributeAsKey('name')
                     ->arrayPrototype()
@@ -64,6 +74,10 @@ class MessengerAutoScaleBundle extends AbstractBundle
                                 ->scalarPrototype()->end()
                             ->end()
                             ->integerNode('backed_up_alert_threshold')->end()
+                            ->integerNode('stop_deadline')
+                                ->info('Seconds to wait for the workers to finish their message when the pool stops, before killing them. Not set or null: wait indefinitely; 0: kill them immediately.')
+                                ->min(0)
+                            ->end()
                             ->arrayNode('scalers')
                                 ->info('Chain of scalers computing the number of workers, outermost first, e.g. [{type: min-max, max_procs: 10}, {type: queue-size}]. Replaces min_procs, max_procs, message_rate and scale_*_threshold_seconds.')
                                 ->arrayPrototype()
@@ -108,7 +122,7 @@ class MessengerAutoScaleBundle extends AbstractBundle
     }
 
     /**
-     * @param array{console_path: string, must_match_all_receivers: bool, pool_control_cache: string, pools: array<string, array<string, mixed>>} $config
+     * @param array{console_path: string, must_match_all_receivers: bool, pool_control_cache: string, busy_dir: string, busy_file_prefix: string, pools: array<string, array<string, mixed>>} $config
      */
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
@@ -117,5 +131,7 @@ class MessengerAutoScaleBundle extends AbstractBundle
         $builder->setParameter(self::CONFIG_PARAMETER, $config);
         $builder->setParameter('messenger_auto_scale.console_path', $config['console_path']);
         $builder->setAlias('messenger_auto_scale.pool_control_cache', $config['pool_control_cache']);
+        $builder->setParameter('messenger_auto_scale.busy_dir', $config['busy_dir']);
+        $builder->setParameter('messenger_auto_scale.busy_file_prefix', $config['busy_file_prefix']);
     }
 }

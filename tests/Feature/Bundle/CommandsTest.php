@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Bundle;
 
+use Codifyo\SymfonyMessengerAutoScale\BusyWorker\BusyWorkerManager;
+use Codifyo\SymfonyMessengerAutoScale\SupervisorControl\SupervisorControl;
 use Codifyo\SymfonyMessengerAutoScale\Tests\Feature\Fixtures\TestKernel;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -126,6 +128,78 @@ final class CommandsTest extends TestCase
         $tester->run(['command' => $name]);
 
         return $tester;
+    }
+
+    #[Test]
+    public function shutdown_requests_the_supervisors_to_stop(): void
+    {
+        $tester = new ApplicationTester($this->createApplication());
+        $since = microtime(true) - 1;
+
+        $tester->run(['command' => 'messenger-auto-scale:shutdown']);
+
+        self::assertSame(0, $tester->getStatusCode());
+        self::assertStringContainsString('Shutdown requested to all the supervisors.', $tester->getDisplay());
+        self::assertTrue($this->getSupervisorControl()->isShutdownRequested('any-host', $since));
+    }
+
+    #[Test]
+    public function shutdown_can_target_the_supervisors_of_a_host(): void
+    {
+        $tester = new ApplicationTester($this->createApplication());
+        $since = microtime(true) - 1;
+
+        $tester->run(['command' => 'messenger-auto-scale:shutdown', '--host' => 'web-1']);
+
+        self::assertStringContainsString('Shutdown requested to the supervisors of the host "web-1".', $tester->getDisplay());
+        self::assertTrue($this->getSupervisorControl()->isShutdownRequested('web-1', $since));
+        self::assertFalse($this->getSupervisorControl()->isShutdownRequested('web-2', $since));
+    }
+
+    #[Test]
+    public function drain_status_tells_whether_a_worker_is_handling_a_message(): void
+    {
+        $tester = new ApplicationTester($this->createApplication());
+
+        $tester->run(['command' => 'messenger-auto-scale:drain-status', '--json' => true]);
+        self::assertSame(0, $tester->getStatusCode());
+        self::assertSame(['safe_to_stop' => true, 'busy_workers' => 0, 'busy_pids' => [], 'error' => null], json_decode($tester->getDisplay(), true));
+
+        // The current process plays a worker handling a message.
+        $this->getService(BusyWorkerManager::class)->markBusy();
+        try {
+            $tester->run(['command' => 'messenger-auto-scale:drain-status', '--json' => true]);
+        } finally {
+            $this->getService(BusyWorkerManager::class)->markIdle();
+        }
+        self::assertSame(1, $tester->getStatusCode());
+        self::assertSame(['safe_to_stop' => false, 'busy_workers' => 1, 'busy_pids' => [(int) getmypid()], 'error' => null], json_decode($tester->getDisplay(), true));
+
+        $tester->run(['command' => 'messenger-auto-scale:drain-status']);
+        self::assertSame(0, $tester->getStatusCode());
+        self::assertStringContainsString('Safe to stop: no worker is handling a message.', $tester->getDisplay());
+    }
+
+    private function getSupervisorControl(): SupervisorControl
+    {
+        return $this->getService(SupervisorControl::class);
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param class-string<T> $id
+     *
+     * @return T
+     */
+    private function getService(string $id): object
+    {
+        $service = $this->kernel?->getContainer()->get($id);
+        if (!$service instanceof $id) {
+            throw new \LogicException(\sprintf('The service "%s" is missing.', $id));
+        }
+
+        return $service;
     }
 
     private function createApplication(): Application

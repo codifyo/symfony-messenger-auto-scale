@@ -53,10 +53,10 @@ abstract class ProcessManagerTestOutline extends TestCase
 
         $rows = $this->readLoggedRows();
 
-        $this->assertEquals([
-            "log: $proc1Pid\n",
-            "log: $proc2Pid\n",
-        ], $rows);
+        // Sorted like the logged rows (as strings: "log: 100" comes before "log: 99").
+        $expectedRows = ["log: $proc1Pid\n", "log: $proc2Pid\n"];
+        sort($expectedRows);
+        $this->assertEquals($expectedRows, $rows);
     }
 
     private function waitUntilBothProcessesHaveLogged(): void

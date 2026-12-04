@@ -96,6 +96,37 @@ final class BundleTest extends TestCase
         );
     }
 
+    #[Test]
+    public function the_shutdown_command_stops_the_supervisor_and_its_workers(): void
+    {
+        if (!is_dir('/proc/self')) {
+            $this->markTestSkipped('Lists the worker processes through /proc (Linux).');
+        }
+
+        $this->given_the_message_info_file_is_reset();
+        $this->given_redis_is_empty();
+        $this->given_the_kernel_is_booted_with_config($this->messengerAndAutoScaleConfig());
+        $this->given_the_supervisor_is_started();
+        $this->when_the_messages_are_dispatched();
+        $this->assertNotSame([], $this->findWorkerPids(), 'The supervisor should have started workers.');
+
+        // The command runs in another process than the supervisor: they share the cache (Redis).
+        $shutdown = new Process([\PHP_BINARY, __DIR__.'/Fixtures/console', 'messenger-auto-scale:shutdown']);
+        $shutdown->mustRun();
+
+        $supervisor = $this->supervisorProcess();
+        $this->assertTrue(
+            $this->waitUntil(fn (): bool => !$supervisor->isRunning() && [] === $this->findWorkerPids()),
+            'The supervisor did not stop after the shutdown command.'.$this->supervisorOutput()
+        );
+        $this->assertSame(0, $supervisor->getExitCode(), $this->supervisorOutput());
+    }
+
+    private function supervisorProcess(): Process
+    {
+        return $this->proc ?? throw new \LogicException('The supervisor must be started first.');
+    }
+
     private function when_the_supervisor_receives_sigterm(): void
     {
         // Process::stop() sends SIGTERM, then SIGKILL if the process is still running after the timeout.

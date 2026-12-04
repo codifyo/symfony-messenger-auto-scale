@@ -12,6 +12,10 @@ use Symfony\Component\Process\Process;
  */
 final class SymfonyProcessProcessManager implements ProcessManager
 {
+    // Numeric values: the SIG* constants only exist with ext-pcntl.
+    private const SIGTERM = 15;
+    private const SIGKILL = 9;
+
     /** @param list<string> $cmd */
     public function __construct(private readonly array $cmd)
     {
@@ -40,6 +44,18 @@ final class SymfonyProcessProcessManager implements ProcessManager
     }
 
     /** @param Process $processRef */
+    public function terminateProcess(mixed $processRef): void
+    {
+        $this->signal($processRef, self::SIGTERM);
+    }
+
+    /** @param Process $processRef */
+    public function forceKillProcess(mixed $processRef): void
+    {
+        $this->signal($processRef, self::SIGKILL);
+    }
+
+    /** @param Process $processRef */
     public function isProcessRunning(mixed $processRef): bool
     {
         return $processRef->isRunning();
@@ -49,6 +65,19 @@ final class SymfonyProcessProcessManager implements ProcessManager
     public function getPid(mixed $processRef): ?int
     {
         return $processRef->getPid();
+    }
+
+    private function signal(Process $process, int $signal): void
+    {
+        if (!$process->isRunning()) {
+            return;
+        }
+
+        try {
+            $process->signal($signal);
+        } catch (\Symfony\Component\Process\Exception\RuntimeException|\Symfony\Component\Process\Exception\LogicException) {
+            // The process ended in the meantime.
+        }
     }
 
     /** @param Process $processRef */

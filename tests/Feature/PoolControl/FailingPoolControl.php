@@ -73,6 +73,13 @@ final class FailingPoolControl implements ActorPoolControl, WorkerPoolControl, P
         return $this->inner->getPoolConfig();
     }
 
+    public function getHost(): ?string
+    {
+        $this->failIfNeeded();
+
+        return $this->inner->getHost();
+    }
+
     public function shouldStop(): bool
     {
         $this->failIfNeeded();

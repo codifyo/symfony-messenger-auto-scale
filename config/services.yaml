@@ -63,6 +63,27 @@ services:
 
     Codifyo\SymfonyMessengerAutoScale\RaiseAlerts: '@Codifyo\SymfonyMessengerAutoScale\RaiseAlerts\ChainRaiseAlerts'
 
+    # Busy workers: markers written by the workers, read by the supervisor and the drain-status command
+    Codifyo\SymfonyMessengerAutoScale\BusyWorker\PidFileBusyWorkerManager:
+        arguments:
+            - '%messenger_auto_scale.busy_dir%'
+            - '%messenger_auto_scale.busy_file_prefix%'
+
+    Codifyo\SymfonyMessengerAutoScale\BusyWorker\BusyWorkerManager: '@Codifyo\SymfonyMessengerAutoScale\BusyWorker\PidFileBusyWorkerManager'
+
+    Codifyo\SymfonyMessengerAutoScale\BusyWorker\WorkerBusyGuard:
+        arguments:
+            - '@Codifyo\SymfonyMessengerAutoScale\BusyWorker\BusyWorkerManager'
+        tags:
+            - kernel.event_subscriber
+
+    # Shutdown requests (messenger-auto-scale:shutdown)
+    Codifyo\SymfonyMessengerAutoScale\SupervisorControl\CacheSupervisorControl:
+        arguments:
+            - '@messenger_auto_scale.pool_control_cache'
+
+    Codifyo\SymfonyMessengerAutoScale\SupervisorControl\SupervisorControl: '@Codifyo\SymfonyMessengerAutoScale\SupervisorControl\CacheSupervisorControl'
+
     # Supervisor
     Codifyo\SymfonyMessengerAutoScale\Supervisor:
         arguments:
@@ -73,6 +94,8 @@ services:
             - '@Codifyo\SymfonyMessengerAutoScale\AutoScale'
             - '@?logger'
             - '@Codifyo\SymfonyMessengerAutoScale\AutoScale\AutoScalerChainBuilder'
+            - '@Codifyo\SymfonyMessengerAutoScale\BusyWorker\BusyWorkerManager'
+            - '@Codifyo\SymfonyMessengerAutoScale\SupervisorControl\SupervisorControl'
         tags:
             - { name: monolog.logger, channel: messenger_auto_scale }
 
@@ -82,6 +105,18 @@ services:
             - '@Codifyo\SymfonyMessengerAutoScale\Supervisor'
         tags:
             - { name: console.command, command: 'messenger-auto-scale:consume|krak:auto-scale:consume' }
+
+    Codifyo\SymfonyMessengerAutoScale\Command\ShutdownCommand:
+        arguments:
+            - '@Codifyo\SymfonyMessengerAutoScale\SupervisorControl\SupervisorControl'
+        tags:
+            - { name: console.command, command: 'messenger-auto-scale:shutdown' }
+
+    Codifyo\SymfonyMessengerAutoScale\Command\DrainStatusCommand:
+        arguments:
+            - '@Codifyo\SymfonyMessengerAutoScale\BusyWorker\BusyWorkerManager'
+        tags:
+            - { name: console.command, command: 'messenger-auto-scale:drain-status' }
 
     Codifyo\SymfonyMessengerAutoScale\Command\AlertCommand:
         arguments:
