@@ -11,6 +11,7 @@ use Codifyo\SymfonyMessengerAutoScale\AutoScale\QueueSizeMessageRateAutoScale;
 use Codifyo\SymfonyMessengerAutoScale\BusyWorker\BusyWorkerManager;
 use Codifyo\SymfonyMessengerAutoScale\SupervisorControl\SupervisorControl;
 use Psr\Container\ContainerInterface;
+use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 use Psr\Log\NullLogger;
@@ -42,6 +43,7 @@ final class Supervisor
         private readonly ?AutoScalerChainBuilder $autoScalerChainBuilder = null,
         private readonly ?BusyWorkerManager $busyWorkerManager = null,
         private readonly ?SupervisorControl $supervisorControl = null,
+        private readonly ?EventDispatcherInterface $eventDispatcher = null,
     ) {
         $this->supervisorPoolConfigs = $this->assertUniquePoolNames($supervisorPoolConfigs);
         $this->autoScale = $autoScale ?? self::defaultAutoScale();
@@ -173,14 +175,29 @@ final class Supervisor
     {
         return array_map(fn (SupervisorPoolConfig $config): WorkerPool => new WorkerPool(
             $config->name(),
-            AggregatingReceiverMessageCount::createFromReceiverIds($config->receiverIds(), $this->receiversById),
+            $this->createMessageCount($config),
             $this->poolControlFactory->createForWorker($config->name()),
             $this->processManagerFactory->createFromSupervisorPoolConfig($config),
             $this->createAutoScale($config),
             $this->logger,
             $config->poolConfig(),
             $this->busyWorkerManager,
+            null,
+            $this->eventDispatcher,
         ), $supervisorPoolConfigs);
+    }
+
+    private function createMessageCount(SupervisorPoolConfig $config): AggregatingReceiverMessageCount
+    {
+        $messageCount = AggregatingReceiverMessageCount::createFromReceiverIds($config->receiverIds(), $this->receiversById);
+        if (!$messageCount->canCountMessages()) {
+            $this->logger->log(LogLevel::WARNING, \sprintf('None of the receivers of the pool "%s" (%s) can count its messages: the pool always sees empty queues and never runs more workers than its min_procs.', $config->name(), implode(', ', $config->receiverIds())), [
+                'messenger_auto_scale_event' => 'pool_uncountable_receivers',
+                'pool' => $config->name(),
+            ]);
+        }
+
+        return $messageCount;
     }
 
     /**

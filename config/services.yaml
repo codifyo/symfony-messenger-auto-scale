@@ -57,6 +57,25 @@ services:
         tags:
             - messenger_auto_scale.raise_alerts
 
+    Codifyo\SymfonyMessengerAutoScale\RaiseAlerts\PoolStaleRaiseAlerts:
+        arguments:
+            - '@Codifyo\SymfonyMessengerAutoScale\PoolControlFactory'
+        tags:
+            - messenger_auto_scale.raise_alerts
+
+    Codifyo\SymfonyMessengerAutoScale\RaiseAlerts\WorkersCrashingRaiseAlerts:
+        arguments:
+            - '@Codifyo\SymfonyMessengerAutoScale\PoolControlFactory'
+        tags:
+            - messenger_auto_scale.raise_alerts
+
+    Codifyo\SymfonyMessengerAutoScale\RaiseAlerts\PoolNotConsumingRaiseAlerts:
+        arguments:
+            - '@Codifyo\SymfonyMessengerAutoScale\PoolControlFactory'
+            - '@messenger.receiver_locator'
+        tags:
+            - messenger_auto_scale.raise_alerts
+
     Codifyo\SymfonyMessengerAutoScale\RaiseAlerts\ChainRaiseAlerts:
         arguments:
             - !tagged_iterator messenger_auto_scale.raise_alerts
@@ -96,6 +115,7 @@ services:
             - '@Codifyo\SymfonyMessengerAutoScale\AutoScale\AutoScalerChainBuilder'
             - '@Codifyo\SymfonyMessengerAutoScale\BusyWorker\BusyWorkerManager'
             - '@Codifyo\SymfonyMessengerAutoScale\SupervisorControl\SupervisorControl'
+            - '@?event_dispatcher'
         tags:
             - { name: monolog.logger, channel: messenger_auto_scale }
 
@@ -147,3 +167,8 @@ services:
         arguments: *pool_command_arguments
         tags:
             - { name: console.command, command: 'messenger-auto-scale:pool:status|krak:auto-scale:pool:status' }
+
+    Codifyo\SymfonyMessengerAutoScale\Command\Pool\ConfigCommand:
+        arguments: *pool_command_arguments
+        tags:
+            - { name: console.command, command: 'messenger-auto-scale:pool:config' }

@@ -6,7 +6,13 @@ namespace Codifyo\SymfonyMessengerAutoScale;
 
 use Codifyo\SymfonyMessengerAutoScale\AutoScale\AutoScaleRequest;
 use Codifyo\SymfonyMessengerAutoScale\BusyWorker\BusyWorkerManager;
+use Codifyo\SymfonyMessengerAutoScale\Event\PoolScaledEvent;
+use Codifyo\SymfonyMessengerAutoScale\Event\PoolStoppedEvent;
+use Codifyo\SymfonyMessengerAutoScale\Event\WorkerForceKilledEvent;
+use Codifyo\SymfonyMessengerAutoScale\Event\WorkerRestartedEvent;
+use Codifyo\SymfonyMessengerAutoScale\Event\WorkerRestartsDelayedEvent;
 use Codifyo\SymfonyMessengerAutoScale\PoolControl\WorkerPoolControl;
+use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LogLevel;
 use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
 
@@ -80,6 +86,7 @@ final class WorkerPool
         private readonly PoolConfig $poolConfig,
         private readonly ?BusyWorkerManager $busyWorkerManager = null,
         ?\Closure $clock = null,
+        private readonly ?EventDispatcherInterface $eventDispatcher = null,
     ) {
         $this->clock = $clock ?? static fn (): float => microtime(true);
     }
@@ -107,7 +114,11 @@ final class WorkerPool
         $this->refreshDeadProcs();
 
         $resp = ($this->autoScale)(new AutoScaleRequest($this->autoScaleState, $timeSinceLastCallInSeconds, $this->numProcs(), $sizeOfQueues, $poolConfig));
+        $previousNumProcs = $this->numProcs();
         $this->scaleTo($resp->expectedNumProcs());
+        if ($previousNumProcs !== $this->numProcs()) {
+            $this->eventDispatcher?->dispatch(new PoolScaledEvent($this->name, $previousNumProcs, $this->numProcs(), $sizeOfQueues));
+        }
         $this->autoScaleState = $resp->state();
     }
 
@@ -180,6 +191,7 @@ final class WorkerPool
         $this->heartBeatDue = true;
         $this->poolControl->scaleWorkers(0);
         $this->logEvent('Pool stopped', 'stopped');
+        $this->eventDispatcher?->dispatch(new PoolStoppedEvent($this->name));
         $this->poolControl->updateStatus(PoolStatus::Stopped);
 
         return true;
@@ -206,6 +218,7 @@ final class WorkerPool
                     'stop_deadline' => $stopDeadline,
                 ], LogLevel::WARNING);
                 $this->processManager->forceKillProcess($stoppingProc['process']);
+                $this->eventDispatcher?->dispatch(new WorkerForceKilledEvent($this->name, $this->processManager->getPid($stoppingProc['process']), $stopDeadline));
                 continue;
             }
 
@@ -353,6 +366,11 @@ final class WorkerPool
     private function refreshDeadProcs(): void
     {
         $now = ($this->clock)();
+        // No crash for a while: the workers are stable again.
+        if ($this->crashStreak > 0 && null !== $this->lastCrashAt && $now - $this->lastCrashAt > self::MAX_RESTART_DELAY + self::QUICK_CRASH_SECONDS) {
+            $this->crashStreak = 0;
+            $this->poolControl->updateCrashStreak(0);
+        }
         $procs = [];
         $procStartedAt = [];
         $deadProcs = 0;
@@ -365,12 +383,14 @@ final class WorkerPool
 
             $lifetime = $now - ($this->procStartedAt[$index] ?? $now);
             $this->recordDeath($lifetime, $now);
+            $termination = $this->processManager->getTerminationDetails($proc);
             $this->logEvent('Restarting Process', 'restart_proc', [
                 'pid' => $this->processManager->getPid($proc),
-                'termination' => $this->processManager->getTerminationDetails($proc)->toArray(),
+                'termination' => $termination->toArray(),
                 'lifetime_seconds' => round($lifetime, 3),
                 'crash_streak' => $this->crashStreak,
             ], LogLevel::WARNING);
+            $this->eventDispatcher?->dispatch(new WorkerRestartedEvent($this->name, $this->processManager->getPid($proc), $termination, $lifetime, $this->crashStreak));
             $this->processManager->killProcess($proc);
             ++$deadProcs;
         }
@@ -381,6 +401,9 @@ final class WorkerPool
             return;
         }
 
+        // Shared with the alert command (WorkersCrashingAlert).
+        $this->poolControl->updateCrashStreak($this->crashStreak);
+
         if ($this->crashStreak >= 2) {
             $delay = min(self::MAX_RESTART_DELAY, 2 ** ($this->crashStreak - 2));
             $this->startDelayedUntil = $now + $delay;
@@ -388,6 +411,7 @@ final class WorkerPool
                 'crash_streak' => $this->crashStreak,
                 'delay_seconds' => $delay,
             ], $this->crashStreak >= self::CRASH_STREAK_ERROR ? LogLevel::ERROR : LogLevel::WARNING);
+            $this->eventDispatcher?->dispatch(new WorkerRestartsDelayedEvent($this->name, $this->crashStreak, $delay));
 
             return;
         }

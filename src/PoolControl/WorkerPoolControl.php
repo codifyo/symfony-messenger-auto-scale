@@ -16,4 +16,7 @@ interface WorkerPoolControl extends PoolControl
     public function scaleWorkers(int $numWorkers): void;
 
     public function updateStatus(PoolStatus $poolStatus, ?int $sizeOfQueues = null): void;
+
+    /** Number of consecutive workers that crashed right after starting (0: no ongoing crash). */
+    public function updateCrashStreak(int $crashStreak): void;
 }

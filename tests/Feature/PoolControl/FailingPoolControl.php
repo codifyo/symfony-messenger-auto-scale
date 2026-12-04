@@ -87,6 +87,19 @@ final class FailingPoolControl implements ActorPoolControl, WorkerPoolControl, P
         return $this->inner->getLastUpdateTime();
     }
 
+    public function getCrashStreak(): int
+    {
+        $this->failIfNeeded();
+
+        return $this->inner->getCrashStreak();
+    }
+
+    public function updateCrashStreak(int $crashStreak): void
+    {
+        $this->failIfNeeded();
+        $this->inner->updateCrashStreak($crashStreak);
+    }
+
     public function shouldStop(): bool
     {
         $this->failIfNeeded();

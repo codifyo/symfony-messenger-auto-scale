@@ -20,7 +20,7 @@ into **pools**, and the supervisor starts and stops workers in each pool to foll
 - [Scaling](#scaling)
 - [Workers](#workers)
 - [Graceful shutdown](#graceful-shutdown) · [Deployment](#deployment)
-- [Monitoring](#monitoring) · [Alerts](#alerts) · [Logs](#logs)
+- [Monitoring](#monitoring) · [Alerts](#alerts) · [Events](#events) · [Logs](#logs)
 - [Extension points](#extension-points)
 - [Development](#development) · [Credits](#credits)
 
@@ -313,6 +313,24 @@ php bin/console messenger-auto-scale:pool:resume sales
 php bin/console messenger-auto-scale:pool:restart sales      # restart the workers (e.g. after a deployment)
 ```
 
+**Change the configuration of a pool while it runs** (e.g. to absorb a peak without deploying):
+
+```bash
+php bin/console messenger-auto-scale:pool:config                               # show the configuration of the pools
+php bin/console messenger-auto-scale:pool:config sales --max-procs=20 --message-rate=50
+php bin/console messenger-auto-scale:pool:config sales --min-procs=none          # "none": no limit
+php bin/console messenger-auto-scale:pool:config sales --reset                   # back to the configuration of the app
+```
+
+Options: `--min-procs`, `--max-procs`, `--message-rate`, `--scale-up-threshold`, `--scale-down-threshold` (seconds).
+The override is stored in the shared pool control: the supervisors apply it within a second, and it is kept (also
+across their restarts) until `--reset`. For a pool with a `scalers` chain, the values only apply to the options its
+scalers leave unset.
+
+The supervisor logs a warning (`pool_uncountable_receivers`) at start when none of the receivers of a pool can count
+its messages (transports not implementing `MessageCountAwareInterface`): such a pool always sees empty queues and
+never runs more workers than its `min_procs`.
+
 The status shows, per pool: pending messages, workers, status (`running`, `stopping`, `stopped`), whether a stop is
 requested, the host of its supervisor, its last update and its configuration. The supervisor updates it at each
 heartbeat (`heartbeat_interval`): a pool not updated for 3 heartbeats is shown **`(stale)`** — its supervisor is
@@ -325,6 +343,12 @@ probably gone, and the displayed state cannot be trusted.
 Alerts are events dispatched by the `messenger-auto-scale:alert` command: run it on a cron and listen to the events.
 
 - `Event\PoolBackedUpAlert`: a pool has more pending messages than its `backed_up_alert_threshold`.
+- `Event\PoolStaleAlert`: the supervisor of a pool did not update it for 3 heartbeats (probably gone); with the
+  time of its last update and its host.
+- `Event\WorkersCrashingAlert`: the workers of a pool crashed right after starting 5 times in a row (bad
+  configuration, unreachable service…).
+- `Event\PoolNotConsumingAlert`: messages are waiting while the pool is not running (stopped, paused, or stale);
+  `stopRequested` tells whether it was paused on purpose.
 
 ```php
 use Codifyo\SymfonyMessengerAutoScale\Event\PoolBackedUpAlert;
@@ -342,13 +366,44 @@ final class NotifyBackedUpPool
 
 Your own alerts: implement `RaiseAlerts` (it is autoconfigured) and yield event objects.
 
+## Events
+
+When an event dispatcher is available (`event_dispatcher` service), the supervisor dispatches events as things
+happen, e.g. to feed metrics (Prometheus, StatsD…). They are immutable objects with public readonly properties, in
+the `Event` namespace:
+
+| Event | When | Properties |
+|---|---|---|
+| `PoolScaledEvent` | the number of workers of a pool changed | `poolName`, `previousNumProcs`, `numProcs`, `sizeOfQueues` |
+| `WorkerRestartedEvent` | a worker died and is replaced | `poolName`, `pid`, `termination` (exit code, signal), `lifetimeSeconds`, `crashStreak` |
+| `WorkerRestartsDelayedEvent` | workers keep crashing: restarts are delayed | `poolName`, `crashStreak`, `delaySeconds` |
+| `WorkerForceKilledEvent` | a worker was killed after the `stop_deadline` | `poolName`, `pid`, `stopDeadline` |
+| `PoolStoppedEvent` | all the workers of a pool stopped | `poolName` |
+
+```php
+use Codifyo\SymfonyMessengerAutoScale\Event\PoolScaledEvent;
+use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+
+#[AsEventListener]
+final class RecordPoolSize
+{
+    public function __invoke(PoolScaledEvent $event): void
+    {
+        // $this->gauge->set($event->numProcs, ['pool' => $event->poolName]);
+    }
+}
+```
+
+Listeners run in the supervisor process, between two management iterations: keep them fast.
+
 ## Logs
 
 The supervisor logs structured events (channel `messenger_auto_scale` with MonologBundle), with a
 `messenger_auto_scale_event` context key: `pool_running` (heartbeat, debug), `pool_scale` (info), `pool_stopping` /
 `pool_stopped` (info), `pool_restart_proc` (a worker died: warning, with its exit code and signal),
 `pool_restart_delayed` (workers crashing right after starting: warning, error from the 5th crash), `pool_stopping_wait`
-and `pool_force_kill` (warning), `supervisor_shutdown_requested`, `supervisor_stop_error`…
+and `pool_force_kill` (warning), `pool_uncountable_receivers` (warning), `supervisor_shutdown_requested`,
+`supervisor_stop_error`…
 
 ## Extension points
 

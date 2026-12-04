@@ -30,6 +30,11 @@ See [UPGRADE.md](UPGRADE.md) to migrate.
 - Growing delay (1 s → 60 s) before restarting workers that crash right after starting, with an error log from the 5th
   consecutive crash.
 - Termination details (exit code, signal, lifetime) when a worker dies; log levels by event.
+- `messenger-auto-scale:pool:config` command: show or override the configuration of a pool while it runs.
+- Alerts `PoolStaleAlert`, `WorkersCrashingAlert` and `PoolNotConsumingAlert`.
+- Events dispatched by the supervisor (PSR-14), e.g. for metrics: `PoolScaledEvent`, `WorkerRestartedEvent`,
+  `WorkerRestartsDelayedEvent`, `WorkerForceKilledEvent`, `PoolStoppedEvent`.
+- Warning (`pool_uncountable_receivers`) when none of the receivers of a pool can count its messages.
 - Clear configuration errors at compile time (receivers, scalers).
 - `ext-pcntl` is optional (Ctrl+C handled on Windows), workers are started with the PHP binary of the supervisor.
 
