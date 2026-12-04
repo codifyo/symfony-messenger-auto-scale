@@ -52,7 +52,7 @@
         "doctrine/persistence": "^3.1 || ^4.0",
         "friendsofphp/php-cs-fixer": "^3.64",
         "phpstan/phpstan": "^2.1",
-        "phpunit/phpunit": "^10.5 || ^11.5 || ^12.0",
+        "phpunit/phpunit": "^10.5 || ^11.5 || ^12.0 || ^13.0",
         "symfony/cache": "^6.4 || ^7.4 || ^8.0",
         "symfony/doctrine-messenger": "^6.4 || ^7.4 || ^8.0",
         "symfony/redis-messenger": "^6.4 || ^7.4 || ^8.0"
